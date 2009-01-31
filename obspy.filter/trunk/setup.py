@@ -47,6 +47,7 @@ setup(
     zip_safe=True,
     # test_suite = "obspy.gse2.tests",
     install_requires=[
+        'https://svn.geophysik.uni-muenchen.de/svn/obspy/obspy/trunk#egg=obspy',
         'setuptools',
         'scipy',
         # -*- Extra requirements: -*
