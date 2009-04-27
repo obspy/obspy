@@ -20,9 +20,9 @@ http://www.gnu.org/
 """
 
 from calendar import timegm
-from datetime import datetime, timedelta
-from obspy.mseed.headers import MSRecord, MSTraceGroup, MSTrace, HPTMODULUS
-from struct import unpack
+from datetime import datetime
+from obspy.mseed.headers import MSRecord, MSTraceGroup, MSTrace, HPTMODULUS, \
+    c_file_p, MSFileParam
 import StringIO
 import ctypes as C
 import math
@@ -46,19 +46,6 @@ class libmseed(object):
     """
     Class for handling Mini-SEED files.
     """
-    def resetMemory(self):
-        """
-        Cleans memory and resets the clibmseed.ms_readmsr() function.
-        
-        This function needs to be called after reading a Mini-SEED file with
-        any of the provided methods if you want to read another Mini-SEED file
-        without restarting Python. If this is not done it will probably still
-        work but raise a warning.
-        """
-        clibmseed.msr_init.restype = C.POINTER(MSRecord)
-        msr=clibmseed.msr_init(None)
-        clibmseed.ms_readmsr(msr, None, 0, None, None, 0, 0, 0)
-    
     def convertDatetimeToMSTime(self, dt):
         """
         Takes datetime object and returns an epoch time in ms.
@@ -109,6 +96,39 @@ class libmseed(object):
         # loop over attributes
         for _i in attributes:
             setattr(chain, _i, h[_i])
+            
+    def _convertToCFilePointer(self, open_file):
+        """
+        Takes an open file and returns a C file pointer for use in ctypes.
+        
+        @param file: Open file.
+        """
+        if not isinstance(open_file, file):
+            raise TypeError('Needs an open file.')
+        C.pythonapi.PyFile_AsFile.argtypes = [C.py_object]
+        C.pythonapi.PyFile_AsFile.restype = c_file_p
+        #Convert open python file to C file pointer.
+        fp = C.pythonapi.PyFile_AsFile(open_file)
+        return fp
+    
+    def _getMSFileInfo(self, filename):
+        """
+        Takes a Mini-SEED filename as an argument and returns a dictionary
+        with some basic information about the file.
+        
+        @param filename: Mini-SEED file string.
+        """
+        info = {}
+        info['filesize'] = os.path.getsize(filename)
+        #Open file and get record length using libmseed.
+        msfile = open(filename, 'rb')
+        rec_buffer = msfile.read(512)
+        info['record_length'] = \
+           clibmseed.ms_find_reclen(C.c_char_p(rec_buffer), C.c_int(512), None)
+        #Calculate Number of Records
+        info['number_of_records'] = long(info['filesize'] / \
+                                         info['record_length'])
+        return info
 
     def read_ms_using_traces(self, filename, dataflag = 1):
         """
@@ -133,7 +153,7 @@ class libmseed(object):
         return header[0], data, numtraces
     
     def read_MSRec(self, filename, reclen = -1, dataflag = 1, skipnotdata = 1, 
-                   verbose = 0):
+                   verbose = 0, record_number = 0):
         """
         Reads Mini-SEED file and populates MS Record data structure.
         
@@ -148,18 +168,50 @@ class libmseed(object):
             not have valid data record indicators will be skipped. Defaults to 
             True (1).
         @param verbose: Controls verbosity from 0 to 2. Defaults to None (0).
+        @param record_number: Number of the record to be read. The first record
+            has the number 0. Negative numbers will start counting from the end
+            of the file, e.g. -1 is the last complete record.
         """
+        # Get some information about the file.
+        fileinfo = self._getMSFileInfo(filename)
+        # Calculate offset of the record to be read.
+        if record_number < 0:
+            record_number = fileinfo['number_of_records'] + record_number
+        if record_number < 0 or record_number >= fileinfo['number_of_records']:
+            raise ValueError('Please enter a valid record_number')
+        filepos = record_number * fileinfo['record_length']
         # init MSRecord structure
         clibmseed.msr_init.restype = C.POINTER(MSRecord)
         msr = clibmseed.msr_init(None)
         # defines return type
         clibmseed.ms_readmsr.restype = C.c_int
-        # read the file and write the relevant information to msr
-        retcode = clibmseed.ms_readmsr(C.pointer(msr), filename, 
-                                       C.c_int(reclen), None, None,
-                                       C.c_short(skipnotdata), 
-                                       C.c_short(dataflag), C.c_short(verbose))
-        return msr, retcode
+        # Init MSFileParam struct.
+        FileParam = C.pointer(MSFileParam())
+        # Open file and jump to the start of the record to be read.
+        ff = open(filename, 'rb')
+        ff.seek(filepos)
+        fpp = self._convertToCFilePointer(ff)
+        # Populate FileParam structure.
+        FP_chain = FileParam.contents
+        FP_chain.fp = fpp
+        FP_chain.filepos = filepos
+        FP_chain.filename= filename
+        FP_chain.rawrec = None
+        FP_chain.readlen = 256
+        FP_chain.autodet = 1
+        FP_chain.packtype = 0
+        FP_chain.packhdroffset = 0
+        FP_chain.recordcount = 0
+        # Populate the MSRecord structure with the help of libmseed.
+        clibmseed.ms_readmsr_r(C.pointer(FileParam), C.pointer(msr), filename,
+                               C.c_int(reclen), None, None, 
+                               C.c_short(skipnotdata), C.c_short(dataflag),
+                               C.c_short(verbose))
+        # Clean up memory and close all open files.
+        del fpp
+        del FileParam
+        ff.close()
+        return msr
     
     def _populateMSTG(self, header, data, numtraces=1):
         """
@@ -184,7 +236,8 @@ class libmseed(object):
         self._convertDictToMST(mstg.contents.traces, header)
         # Needs to be redone, dynamic??
         mstg.contents.numtraces = numtraces
-        # Chain can be faster accessed than mstg.contents.traces.contents.datasamples
+        # Chain can be faster accessed than
+        # mstg.contents.traces.contents.datasamples
         chain = mstg.contents.traces.contents.datasamples
         # Create void pointer and allocate more memory to it
         tempdatpoint = C.c_int32()
@@ -198,11 +251,12 @@ class libmseed(object):
             chain[_i] = C.c_int32(data[_i])
         # Try to do the pointer stuff more efficient. It works, but it
         # fails with to many iterations in test_libmseed readandwrite
-        #mstg.contents.traces.contents.datasamples = (C.c_int32*header['numsamples'])(*data[:])
-        #mstg.contents.traces.contents.datasamples = C.cast((C.c_int32*header['numsamples'])(*data[:]),C.POINTER(C.c_int32))
+#        mstg.contents.traces.contents.datasamples = (C.c_int32*header['numsamples'])(*data[:])
+#        mstg.contents.traces.contents.datasamples = C.cast((C.c_int32*header['numsamples'])(*data[:]),C.POINTER(C.c_int32))
         return mstg
 
-    def mst2file(self, mst, outfile, reclen, encoding, byteorder, flush, verbose):
+    def mst2file(self, mst, outfile, reclen, encoding, byteorder, flush,
+                 verbose):
         """
         Takes MS Trace object and writes it to a file
         """
@@ -218,7 +272,8 @@ class libmseed(object):
         def record_handler(record, reclen, _stream):
             mseedfile.write(record[0:reclen])
         #Define Python callback function for use in C function
-        RECHANDLER = C.CFUNCTYPE(None, C.POINTER(C.c_char), C.c_int, C.c_void_p)
+        RECHANDLER = C.CFUNCTYPE(None, C.POINTER(C.c_char), C.c_int,
+                                 C.c_void_p)
         rec_handler = RECHANDLER(record_handler)
         #Pack the file into a MiniSEED file
         clibmseed.mst_pack(mst, rec_handler, None, reclen, encoding, byteorder,
@@ -286,8 +341,6 @@ class libmseed(object):
             C.c_short(dataflag), C.c_short(verbose))
         if errcode != 0:
             assert 0, "\n\nError while reading Mini-SEED file: "+filename
-        #Reset memory
-        self.resetMemory()
         return mstg
     
     def getFirstRecordHeaderInfo(self, file):
@@ -303,7 +356,7 @@ class libmseed(object):
         # read first header only
         msr = self.read_MSRec(file, dataflag = 0)
         header = {}
-        chain = msr[0].contents
+        chain = msr.contents
         # header attributes to be read
         attributes = ('location', 'network', 'station', 'channel')
         # loop over attributes
@@ -320,130 +373,24 @@ class libmseed(object):
         work correctly for files containing only one trace with all records
         in the correct order.
         
-        The method is so complex because we wanted to create a method that just
-        uses the first and the last record of any given file and returns the
-        start- and the endtime from that file. The libmseed could not be
-        used to read the last record without looping over all records or
-        creating a temporary file. The fpos attribute of the libmseed
-        ms_readmsr does not seem to work.
-        
         The returned endtime is the time of the last datasample and not the
         time that the last sample covers.
-        The method used relies on the asumptions that any offset specified in
-        Blockette 1001 or an offset that results from UTC time conversions
-        is the same in the first and the last record.
         
         @param filename: Mini-SEED file string.
         """
-        # Read the first record to get a starttime that will be used to
-        # determine any offset that may be specified in Blockette 1001. This
-        # time is also used to indirectly handle UTC time conversions.
-        # Therefore all time conversions are done by the two time conversion
-        # methods of this class.
-        # The first record is also used to determine whether the Mini-SEED file
-        # has a little or a big endian byte order.
-        msr = self.read_MSRec(filename, dataflag = 0)
+        first_record = self.read_MSRec(filename, dataflag = 0)
         # Get the starttime using the libmseed method msr_starttime
         clibmseed.msr_starttime.restype = C.c_int64
-        corrected_starttime = clibmseed.msr_starttime(msr[0])
-        corrected_starttime = self.convertMSTimeToDatetime(corrected_starttime)
-        byte_order = msr[0].contents.byteorder
-        record_length = msr[0].contents.reclen
-        # Reset the msr structre.
-        self.resetMemory()
-        # Determine byte_order.
-        # Big endian byteorder.
-        if byte_order == 1:
-            b_o = '>'
-        # Little endian byteorder.
-        elif byte_order == 0:
-            b_o = '<'
-        else:
-            raise Exception, ('The byte order could not be determined.')
-        # Open file.
-        file = open(filename, 'rb')
-        # Calculate the starttime of the first record.
-        # Go to start of the time string.
-        file.seek(20, 0)
-        starttime = file.read(10)
-        # Use struct module to unpack the time.
-        starttime = unpack(b_o+'HHBBBBH', starttime)
-        # Structure of starttime:
-        # (YEAR, DAY_OF_YEAR, HOURS_OF_DAY, MINUTES_OF_DAY, SECONDS_OF_DAY,
-        #  UNUSED, .0001 seconds)
-        # Convert to datetime object.
-        st_dt_obj = datetime(starttime[0], 1, 1, starttime[2], starttime[3],
-                     starttime[4], starttime[6]*100) + \
-                     timedelta(starttime[1] - 1)
-        # Go to offset from fixed section of header
-        file.seek(40, 0)
-        offset = file.read(4)
-        # Read and apply offset but only when the time correction bit in the
-        # activity flag is not set.
-        file.seek(36, 0)
-        bit = file.read(1)
-        bit = unpack(b_o + 'B', bit)
-        time_correction_applied = (bit[0] and (1 * (2 ** 1))) != 0
-        if not time_correction_applied:
-            offset_in_msecs = unpack(b_o+'l', offset)[0] * 100
-            st_dt_obj = st_dt_obj + timedelta(microseconds = offset_in_msecs)
-        # Offset in Blockette 1001 that can not easily be read otherwise.
-        blkt_offset = corrected_starttime - st_dt_obj
-        # Apply blkt_offset.
-        st_dt_obj = st_dt_obj + blkt_offset
-        # Calculate the size of the last record. Works with incomplete records.
-        filesize = os.path.getsize(filename)
-        if filesize % record_length == 0:
-            last_record_length = record_length
-        else:
-            last_record_length = filesize % record_length
-        # Calculate the starttime of the last record.
-        # Go to start of the time string. Use relative seeking only after the
-        # first seek.
-        file.seek(-last_record_length + 20, 2)
-        starttime = file.read(10)
-        # Use struct module to unpack the time
-        starttime = unpack(b_o+'HHBBBBH', starttime)
-        et_dt_obj = datetime(starttime[0], 1, 1, starttime[2], starttime[3],\
-                             starttime[4], starttime[6]*100) + \
-                             timedelta(starttime[1] - 1)
-        # Go to offset from fixed section of header
-        file.seek(10, 1)
-        offset = file.read(4)
-        # Read and apply offset but only when the time correction bit in the
-        # activity flag is not set.
-        file.seek(-8, 1)
-        bit = file.read(1)
-        bit = unpack(b_o + 'B', bit)
-        time_correction_applied = (bit[0] and (1 * (2 ** 1))) != 0
-        if not time_correction_applied:
-            offset_in_msecs = unpack(b_o+'l', offset)[0] * 100
-            et_dt_obj = et_dt_obj + timedelta(microseconds = offset_in_msecs)
-        # Calculate endtime of last record
-        file.seek(-last_record_length + 30, 2)
-        numsamples = file.read(2)
-        numsamples = unpack(b_o+'H', numsamples)[0]
-        # Calculate sample rate
-        samp_rate_factor = file.read(2)
-        samp_rate_factor = unpack(b_o+'h', samp_rate_factor)[0]
-        samp_rate_multiplier = file.read(2)
-        samp_rate_multiplier = unpack(b_o+'h', samp_rate_multiplier)[0]
-        # See the SEED manuals for details.
-        if samp_rate_factor > 0 and samp_rate_multiplier > 0:
-            sample_rate = samp_rate_factor * samp_rate_multiplier
-        elif samp_rate_factor > 0 and samp_rate_multiplier < 0:
-            sample_rate = -1 * samp_rate_factor / samp_rate_multiplier
-        elif samp_rate_factor < 0 and samp_rate_multiplier > 0:
-            sample_rate = -1 * samp_rate_multiplier / samp_rate_factor
-        elif samp_rate_factor < 0 and samp_rate_multiplier < 0:
-            sample_rate = 1 / (samp_rate_factor * samp_rate_multiplier)
-        else:
-            raise Exception, ('The sample rate could not be calculated.')
-        # Get endtime of the last record
-        et_dt_obj = et_dt_obj + timedelta(microseconds = (numsamples -1) / \
-                                          float(sample_rate) * HPTMODULUS)
-        et_dt_obj = et_dt_obj + blkt_offset
-        return(st_dt_obj, et_dt_obj)
+        starttime = clibmseed.msr_starttime(first_record)
+        starttime = self.convertMSTimeToDatetime(starttime)
+        #Read last record.
+        last_record = self.read_MSRec(filename, dataflag = 0,
+                                      record_number = -1)
+        # Get the endtime using the libmseed method msr_endtime
+        clibmseed.msr_endtime.restype = C.c_int64
+        endtime = clibmseed.msr_endtime(last_record)
+        endtime = self.convertMSTimeToDatetime(endtime)
+        return(starttime, endtime)
     
     def printGapList(self, filename, time_tolerance = -1, 
                      samprate_tolerance = -1, min_gap = None, max_gap = None):
@@ -641,8 +588,6 @@ class libmseed(object):
                                    starttime + 0.5 * stepsize))
             #New starttime for while loop.
             starttime = pixel_endtime
-        #Reset memory
-        self.resetMemory()
         return minmaxlist
     
     def graph_create_graph(self, file, outfile = None, format = None,
