@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (c) 2008 by:
+# Copyright (c) 2008-2009 by:
 #     * Moritz Beyreuther
 #     * Stefan Stange
 #
@@ -27,14 +27,21 @@ setup.py bdist_egg
 
 from setuptools import setup, find_packages
 
-version = '0.0.1'
+version = '0.0.2'
 
 
 setup(
     name='obspy.gse2',
     version=version,
     description="Read and write support for GSE2 files (seismograms).",
-    long_description="""""",
+    long_description="""
+    obspy.gse2
+    ==========
+    Read and write support for GSE2 files (seismograms).
+    
+    Latest developer version:
+    https://svn.geophysik.uni-muenchen.de/svn/obspy/obspy.gse2/trunk#egg=obspy.gse2-dev
+    """,
     classifiers=[],
     keywords='Seismology GSE2',
     author='Moritz Beyreuther, Stefan Stange',
@@ -47,12 +54,11 @@ setup(
     zip_safe=False,
     # test_suite = "obspy.gse2.tests",
     install_requires=[
-        'obspy',
+        'obspy.core',
         'setuptools',
-        #'numpy',
-        # -*- Extra requirements: -*
+        'numpy',
     ],
-    dependency_links = [
-        "https://svn.geophysik.uni-muenchen.de/svn/obspy/obspy/trunk#egg=obspy"
+    dependency_links=[
+        "https://svn.geophysik.uni-muenchen.de/svn/obspy/obspy.core/trunk#egg=obspy.core"
     ],
 )
