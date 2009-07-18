@@ -30,12 +30,10 @@ USA.
 setup(
     name='obspy.seishub',
     version=version,
-    description="Python Support for database Seishub",
-    long_description="""
-    obspy.seishub - Python Support for database Seishub
-    """,
+    description="SeisHub database client for ObsPy.",
+    long_description="obspy.seishub - SeisHub database client for ObsPy.",
     classifiers=[],
-    keywords='Seismology SeisHub',
+    keywords='ObsPy, Seismology, SeisHub',
     author='Robert Barsch',
     author_email='barsch@lmu.de',
     url='https://svn.geophysik.uni-muenchen.de/svn/obspy/obspy.seishub',
@@ -43,8 +41,7 @@ setup(
     packages=find_packages(exclude=['ez_setup']),
     namespace_packages=['obspy'],
     include_package_data=True,
-    zip_safe=False,
-    #test_suite = "obspy.gse2.tests.suite",
+    zip_safe=True,
     install_requires=[
         'obspy.core',
         'obspy.mseed',
