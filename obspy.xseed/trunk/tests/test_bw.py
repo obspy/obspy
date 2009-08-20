@@ -9,7 +9,7 @@ import StringIO
 import os
 
 
-xmlschema = etree.parse('xml-seed.modified.xsd')
+xmlschema = etree.parse('xml-seed.xsd')
 xmlschema = etree.XMLSchema(xmlschema)
 
 input_base = os.path.join("data", "bw")
@@ -40,8 +40,8 @@ for root, dirs, files in os.walk(input_base):
             sp.parseSEEDFile(filename)
             # generate a XML file and validate it with a given schema
             xml = sp.getXSEED()
-            #doc = etree.parse(StringIO.StringIO(xml))
-            #xmlschema.assertValid(doc)
+            doc = etree.parse(StringIO.StringIO(xml))
+            xmlschema.assertValid(doc)
             fp = open('output' + os.sep + filename + '.xml', 'w')
             fp.write(xml)
             fp.close()
