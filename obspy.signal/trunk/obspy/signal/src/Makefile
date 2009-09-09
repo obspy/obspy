@@ -19,4 +19,4 @@ install: signal.so
 
 clean:
 	find ./ -name "*.o" -exec rm {} \;
-	rm *.so
+	rm -f *.so
