@@ -1,5 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+"""
+A command-line program that converts Dataless SEED into XML-SEED files.
+"""
+
 from glob import glob
 from obspy.xseed.parser import Parser
 from optparse import OptionParser
@@ -32,10 +36,10 @@ def dataless2xseed(filename, options):
         if not os.path.isfile(file):
             continue
         f = open(file, 'rb')
-        if f.read(7) != '000001V':
+        if f.read(7)[6] != 'V':
             if options.verbose:
                 msg = 'Skipping file %s' % file
-                msg += '\t-- not a SEED file' + os.linesep
+                msg += '\t-- not a Dataless SEED file' + os.linesep
                 sys.stdout.write(msg)
             f.close()
             continue
@@ -63,7 +67,7 @@ def dataless2xseed(filename, options):
 
 
 def main():
-    usage = "usage: %prog [options] filename"
+    usage = "USAGE: %prog [options] filename"
     parser = OptionParser(usage)
     parser.add_option("-s", "--split-stations", default=False,
                       action="store_true", dest="split_stations",
