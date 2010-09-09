@@ -18,7 +18,7 @@ from matplotlib.backends.backend_qt4agg import FigureCanvasQTAgg
 from obspy.core import read
 
 
-class MyWidget(QtGui.QWidget):
+class MyMainWindow(QtGui.QMainWindow):
     """
     Main Window docstring...
     """
@@ -32,7 +32,7 @@ class MyWidget(QtGui.QWidget):
         self.zerophase = options.zerophase
 
         # setup GUI
-        QtGui.QWidget.__init__(self)
+        QtGui.QMainWindow.__init__(self)
         self.__setup_GUI()
         self.__connect_signals()
 
@@ -50,10 +50,12 @@ class MyWidget(QtGui.QWidget):
         """
         self.setWindowTitle("Title of main window...")
         self.setGeometry(300, 300, 500, 500)
+        main = QtGui.QWidget()
+        self.setCentralWidget(main)
         # add matplotlib canvas and setup layouts to put buttons in
         hlayout = QtGui.QVBoxLayout()
         hlayout.addStretch(1)
-        self.setLayout(hlayout)
+        main.setLayout(hlayout)
         canv = QMplCanvas()
         hlayout.addWidget(canv)
         vlayout = QtGui.QHBoxLayout()
@@ -153,7 +155,7 @@ def main():
     (options, args) = parser.parse_args()
 
     qApp = QtGui.QApplication(sys.argv)
-    myWidget = MyWidget(options)
+    myMainWindow = MyMainWindow(options)
     os._exit(qApp.exec_())
 
 
