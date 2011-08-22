@@ -1,14 +1,19 @@
 {{ fullname }}
 {{ underline }}
 
+.. currentmodule:: {{ fullname }}
 .. automodule:: {{ fullname }}
+
+   .. comment to end block
 
    {% block functions %}
    {% if functions %}
    .. rubric:: Functions
 
    .. autosummary::
-      :toctree:
+      :toctree: .
+      :nosignatures:
+
    {% for item in functions %}
       {{ item }}
    {%- endfor %}
@@ -20,7 +25,9 @@
    .. rubric:: Classes
 
    .. autosummary::
-      :toctree:
+      :toctree: .
+      :nosignatures:
+
    {% for item in classes %}
       {{ item }}
    {%- endfor %}
@@ -32,21 +39,10 @@
    .. rubric:: Exceptions
 
    .. autosummary::
-      :toctree:
+      :toctree: .
+      :nosignatures:
+
    {% for item in exceptions %}
-      {{ item }}
-   {%- endfor %}
-   {% endif %}
-   {% endblock %}
-
-   {% block scripts %}
-   {% if scripts %}
-   .. rubric:: Scripts
-
-   .. autosummary::
-      :template: script.rst
-      :toctree:
-   {% for item in scripts %}
       {{ item }}
    {%- endfor %}
    {% endif %}
