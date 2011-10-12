@@ -1,2 +1,1 @@
-prune docs/other/*
-include docs/api/*
+prune docs/*
