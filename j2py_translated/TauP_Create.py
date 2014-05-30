@@ -320,6 +320,7 @@ class TauP_Create(object):
             if self.plotVmod or self.plotSmod or self.plotTmod:
                 if self.plotVmod:
                     self.vMod.printGMT(self.plotVmodFilename)
+                    # not implemented yet: sMod and tMod plotting
             else:
                 if self.DEBUG:
                     print "Done calculating Tau branches."
