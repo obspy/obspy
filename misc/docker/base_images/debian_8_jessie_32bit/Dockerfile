@@ -1,11 +1,9 @@
-FROM 32bit/debian:jessie
+FROM obspy/base-images:debian_8_jessie_32bit
 
 MAINTAINER Tobias Megies
 
 # Set the env variables to non-interactive
-ENV DEBIAN_FRONTEND noninteractive
-ENV DEBIAN_PRIORITY critical
-ENV DEBCONF_NOWARNINGS yes
+ENV DEBIAN_FRONTEND=noninteractive DEBIAN_PRIORITY=critical DEBCONF_NOWARNINGS=yes
 
 # install packages to install obspy and build deb packages
 RUN apt-get update && apt-get upgrade -y || true
@@ -59,8 +57,10 @@ RUN apt-get update && apt-get -y --no-install-recommends install \
     vim \
     && rm -rf /var/lib/apt/lists/*
 # install some additional packages via pip
-RUN pip install future
-RUN pip install https://github.com/Damgaard/PyImgur/archive/9ebd8bed9b3d0ae2797950876f5c1e64a560f7d8.zip
+RUN pip install future; \
+    pip3 install future
+RUN pip install https://github.com/Damgaard/PyImgur/archive/9ebd8bed9b3d0ae2797950876f5c1e64a560f7d8.zip; \
+    pip3 install https://github.com/Damgaard/PyImgur/archive/9ebd8bed9b3d0ae2797950876f5c1e64a560f7d8.zip || true
 # make sure locale we use in tests is present
 RUN locale-gen en_US.UTF-8
 
