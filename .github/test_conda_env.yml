@@ -3,22 +3,20 @@ channels:
   - conda-forge
   - defaults
 dependencies:
+  # obspy
+  - decorator
+  - lxml
+  - matplotlib
   - numpy
   - scipy
-  - matplotlib>3.2.0
-  - pip
-  - pyproj
-  - proj4<6
-  - codecov
-  - coverage
-  - certifi>=2017.4.17
-  - decorator
-  - jsonschema
-  - lxml
-  - mock
   - requests
+  - setuptools
   - sqlalchemy
-  - cryptography
+  # tests
+  - packaging
+  - pip
   - pip:
-      - pyimgur
-      - -e..
+    - pytest-json-report
+  - pyproj
+  - pytest
+  - pytest-cov
