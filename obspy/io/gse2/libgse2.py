@@ -197,8 +197,9 @@ def write_header(f, headdict):
     :param headdict: ObsPy header
     """
     calib = "%10.2e" % (headdict['calib'])
-    date = headdict['starttime']
-    fmt = "WID2 %4d/%02d/%02d %02d:%02d:%06.3f %-5s %-3s %-4s %-3s %8d " + \
+    date = UTCDateTime(ns=round(headdict['starttime'].ns, -6))
+    second = "%02d.%03d" % (date.second, date.microsecond // 1000)
+    fmt = "WID2 %4d/%02d/%02d %02d:%02d:%s %-5s %-3s %-4s %-3s %8d " + \
           "%11.6f %s %7.3f %-6s %5.1f %4.1f\n"
     f.write((fmt % (
             date.year,
@@ -206,7 +207,7 @@ def write_header(f, headdict):
             date.day,
             date.hour,
             date.minute,
-            date.second + date.microsecond / 1e6,
+            second,
             headdict['station'],
             headdict['channel'],
             headdict['gse2']['auxid'],
