@@ -165,6 +165,41 @@ class TestCore():
         assert 1.0 == stream[0].stats.gse2.calper
         assert 1.0 == stream[0].stats.calib
 
+    @pytest.mark.parametrize(("starttime", "expected"), [
+        (UTCDateTime(1999, 12, 31, 23, 59, 59, 999999),
+         UTCDateTime(2000, 1, 1)),
+        (UTCDateTime(2020, 1, 1, 0, 0, 59, 999600),
+         UTCDateTime(2020, 1, 1, 0, 1)),
+        (UTCDateTime(2020, 1, 1, 0, 0, 59, 999500),
+         UTCDateTime(2020, 1, 1, 0, 1)),
+        (UTCDateTime(2020, 1, 1, 0, 0, 59, 999499),
+         UTCDateTime(2020, 1, 1, 0, 0, 59, 999000)),
+        (UTCDateTime(1969, 12, 31, 23, 59, 59, 999999),
+         UTCDateTime(1970, 1, 1)),
+    ])
+    def test_write_rounds_timestamp_at_time_boundaries(self, starttime,
+                                                        expected):
+        """Writing a GSE2 header must not produce a ``:60.000`` timestamp."""
+        tr = Trace(np.arange(10, dtype=np.int32), header={
+            "starttime": starttime,
+            "network": "XX",
+            "station": "STA",
+            "channel": "BHZ",
+            "sampling_rate": 20.0,
+        })
+
+        with NamedTemporaryFile() as tf:
+            tr.write(tf.name, format="GSE2")
+            tf.seek(0)
+            header = tf.readline()
+            expected_header_time = expected.strftime(
+                "%Y/%m/%d %H:%M:%S.%f")[:-3].encode()
+            assert header[5:28] == expected_header_time
+            assert b":60.000" not in header
+            assert read(tf.name, format="GSE2")[0].stats.starttime == expected
+
+        assert tr.stats.starttime == starttime
+
     def test_tab_complete_stats(self, testdata):
         """
         Read files via L{obspy.Trace}
