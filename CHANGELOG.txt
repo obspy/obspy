@@ -1,3 +1,13 @@
+maintenance_1.5.x
+=================
+
+Changes:
+ - obspy.io.scardec:
+   * fix moment tensor derived from strike, dip and rake when reading
+     SCARDEC files, Mxx and Myy used sin(2*strike) and cos(2*strike)
+     instead of sin(strike)**2 and cos(strike)**2, resulting in a
+     tensor that was not a double couple (see #3842)
+
 1.5.2 (doi: 10.5281/zenodo.24314001)
 ====================================
 
