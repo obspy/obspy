@@ -239,7 +239,7 @@ def _internal_read_single_scardec(buf):
     mxx = - scalar_moment * ((np.sin(dip1) * np.cos(rake1) *
                               np.sin(2 * strike1)) +
                              (np.sin(2 * dip1) * np.sin(rake1) *
-                              np.sin(2 * strike1)))
+                              np.sin(strike1) ** 2))
     mxy = scalar_moment * ((np.sin(dip1) * np.cos(rake1) *
                             np.cos(2 * strike1)) +
                            (np.sin(2 * dip1) * np.sin(rake1) *
@@ -247,7 +247,7 @@ def _internal_read_single_scardec(buf):
     myy = scalar_moment * ((np.sin(dip1) * np.cos(rake1) *
                             np.sin(2 * strike1)) -
                            (np.sin(2 * dip1) * np.sin(rake1) *
-                            np.cos(2 * strike1)))
+                            np.cos(strike1) ** 2))
     mxz = - scalar_moment * ((np.cos(dip1) * np.cos(rake1) *
                               np.cos(strike1)) +
                              (np.cos(2 * dip1) * np.sin(rake1) *

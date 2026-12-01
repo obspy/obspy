@@ -171,3 +171,20 @@ class TestScardec():
             assert _is_scardec(filename)
         for filename in bad_files:
             assert not _is_scardec(filename)
+
+    def test_moment_tensor_from_focal_mechanism(self, testdata):
+        """
+        The moment tensor derived from strike/dip/rake (273/21/-104, M0
+        2.533e18 Nm) must be a pure double couple. Expected values in
+        North/East/Down from Aki & Richards (2002), Box 4.4.
+        """
+        cat = obspy.read_events(testdata['test.scardec'])
+        mt = cat[0].focal_mechanisms[0].moment_tensor
+        t = mt.tensor
+        # stored as Mxx, Myy, Mzz, Mxy, Mxz, Myz (North, East, Down)
+        got = [t.m_rr, t.m_tt, t.m_pp, t.m_rt, t.m_rp, t.m_tp]
+        expected = [1.6171e18, 2.7459e16, -1.6446e18,
+                    3.0435e17, -1.7940e18, -6.6689e17]
+        assert np.allclose(got, expected, rtol=1e-4)
+        # no isotropic part
+        assert abs(t.m_rr + t.m_tt + t.m_pp) < 1e-6 * mt.scalar_moment
