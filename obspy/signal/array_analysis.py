@@ -960,6 +960,10 @@ def array_processing(stream, win_len, win_frac, sll_x, slm_x, sll_y, slm_y,
     offset = 0
     relpow_map = np.empty((grdpts_x, grdpts_y), dtype=np.float64)
     abspow_map = np.empty((grdpts_x, grdpts_y), dtype=np.float64)
+    # conjugated steering vectors, (nf, grdpts, nstat), for the rank-one path
+    _steer_conj_t = np.ascontiguousarray(
+        np.transpose(steer, (0, 3, 1, 2))
+        .reshape(nf, nstat, grdpts_x * grdpts_y).conj().transpose(0, 2, 1))
     while eotr:
         try:
             for i, tr in enumerate(stream):
@@ -972,29 +976,43 @@ def array_processing(stream, win_len, win_frac, sll_x, slm_x, sll_y, slm_y,
         ft = np.ascontiguousarray(ft, np.complex128)
         relpow_map.fill(0.)
         abspow_map.fill(0.)
-        # computing the covariances of the signal at different receivers
-        dpow = 0.
-        for i in range(nstat):
-            for j in range(i, nstat):
-                _r[:, i, j] = ft[i, :] * ft[j, :].conj()
-                if method == 1:
-                    _r[:, i, j] /= np.abs(_r[:, i, j].sum())
-                if i != j:
-                    _r[:, j, i] = _r[:, i, j].conjugate()
-                else:
-                    dpow += np.abs(_r[:, i, j].sum())
-        dpow *= nstat
         if method == 1:
+            # Capon needs the inverse of R, so the covariance matrix stays.
+            dpow = 0.
+            for i in range(nstat):
+                for j in range(i, nstat):
+                    _r[:, i, j] = ft[i, :] * ft[j, :].conj()
+                    _r[:, i, j] /= np.abs(_r[:, i, j].sum())
+                    if i != j:
+                        _r[:, j, i] = _r[:, i, j].conjugate()
+                    else:
+                        dpow += np.abs(_r[:, i, j].sum())
+            dpow *= nstat
             # P(f) = 1/(e.H R(f)^-1 e)
             for n in range(nf):
                 _r[n, :, :] = np.linalg.pinv(_r[n, :, :], rcond=1e-6)
-
-        errcode = clibsignal.generalizedBeamformer(
-            relpow_map, abspow_map, steer, _r, nstat, prewhiten,
-            grdpts_x, grdpts_y, nf, dpow, method)
-        if errcode != 0:
-            msg = 'generalizedBeamforming exited with error %d'
-            raise Exception(msg % errcode)
+            errcode = clibsignal.generalizedBeamformer(
+                relpow_map, abspow_map, steer, _r, nstat, prewhiten,
+                grdpts_x, grdpts_y, nf, dpow, method)
+            if errcode != 0:
+                msg = 'generalizedBeamforming exited with error %d'
+                raise Exception(msg % errcode)
+        else:
+            # R(f) = ft(f) ft(f).H is a rank-one matrix, therefore
+            # e.H R(f) e = |e.H ft(f)|^2 and the nstat x nstat covariance
+            # matrix is never needed for plain beamforming.
+            proj = np.einsum('fgi,if->fg', _steer_conj_t, ft)
+            pow_map = proj.real ** 2 + proj.imag ** 2
+            abspow_map += pow_map.sum(axis=0).reshape(grdpts_x, grdpts_y)
+            if prewhiten == 1:
+                white = pow_map.max(axis=1)[:, None] * (nf * nstat)
+                relpow_map += (pow_map / white).sum(
+                    axis=0).reshape(grdpts_x, grdpts_y)
+            else:
+                dpow = nstat * np.abs(
+                    (ft.real ** 2 + ft.imag ** 2).sum(axis=1)).sum()
+                relpow_map += (pow_map / dpow).sum(
+                    axis=0).reshape(grdpts_x, grdpts_y)
         ix, iy = np.unravel_index(relpow_map.argmax(), relpow_map.shape)
         relpow, abspow = relpow_map[ix, iy], abspow_map[ix, iy]
         if store is not None:

@@ -12,6 +12,8 @@ Changes:
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
+   * array_processing: avoid building the covariance matrix for the default
+     beamforming method (see #3843)
 
 1.5.2 (doi: 10.5281/zenodo.24314001)
 ====================================
