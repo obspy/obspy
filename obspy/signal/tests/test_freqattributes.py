@@ -30,7 +30,7 @@ def test_spectrum_selected_interval(full_window):
     np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-14)
 
 
-@pytest.mark.parametrize("overlap", [0., 0.25, 0.5, 0.75])
+@pytest.mark.parametrize("overlap", [0., 0.1, 0.25, 0.5, 0.75])
 def test_welch_selected_intervals(overlap):
     """
     Average distinct tapered intervals instead of the complete waveform.

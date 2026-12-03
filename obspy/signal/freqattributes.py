@@ -80,11 +80,12 @@ def welch(data, win, nfft, l=0, over=0):  # NOQA
     """
     if (l == 0):  # NOQA
         l = len(data)  # NOQA
-    n0 = (1. - float(over)) * l
-    nsect = 1 + int(np.floor((len(data) - l) / (n0)))
+    # Use one integer hop, as scipy.signal.welch does with noverlap=int(over*l)
+    step = l - int(float(over) * l)
+    nsect = 1 + (len(data) - l) // step
     px = 0
     for _i in range(nsect):
-        n1 = int(_i * n0)
+        n1 = _i * step
         n2 = n1 + l
         px = px + spectrum(data, win, nfft, n1, n2) / nsect
     return px
