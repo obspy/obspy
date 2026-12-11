@@ -2859,6 +2859,53 @@ class TestStream:
         # check that rotation to ZNE worked..
         assert set(tr.stats.channel[-1] for tr in result) == set('ZNE')
 
+    def test_trim_common_channels_misalignment_warning(self):
+        """
+        Tests that _trim_common_channels emits a clear warning when sub-sample
+        misalignment leaves unequal trace counts across channels, and succeeds
+        without warning when a larger misalignment_threshold is supplied.
+        """
+        t0 = UTCDateTime(2024, 1, 1, 0, 0, 0)
+        # Channel BHZ has two adjacent pieces misaligned by 0.05 samples
+        # (> default 1e-2 threshold), while BH1/BH2 are continuous.
+        tr_z1 = Trace(
+            data=np.arange(10, dtype=float),
+            header={"network": "XX", "station": "STA", "location": "00",
+                    "channel": "BHZ", "starttime": t0, "sampling_rate": 1.0},
+        )
+        tr_z2 = Trace(
+            data=np.arange(10, 20, dtype=float),
+            header={"network": "XX", "station": "STA", "location": "00",
+                    "channel": "BHZ", "starttime": t0 + 10.05,
+                    "sampling_rate": 1.0},
+        )
+        tr_1 = Trace(
+            data=np.arange(20, dtype=float),
+            header={"network": "XX", "station": "STA", "location": "00",
+                    "channel": "BH1", "starttime": t0, "sampling_rate": 1.0},
+        )
+        tr_2 = Trace(
+            data=np.arange(20, dtype=float),
+            header={"network": "XX", "station": "STA", "location": "00",
+                    "channel": "BH2", "starttime": t0, "sampling_rate": 1.0},
+        )
+        st = Stream([tr_z1, tr_z2, tr_1, tr_2])
+
+        # With default threshold (1e-2), BHZ stays split into 2 traces while
+        # BH1 and BH2 remain 1 trace each, triggering a UserWarning.
+        st_default = st.copy()
+        with pytest.warns(UserWarning, match="misalignment_threshold"):
+            st_default._trim_common_channels()
+
+        # With a larger misalignment_threshold, BHZ merges cleanly and all
+        # three channels end up with 1 trace and no warning.
+        st_aligned = st.copy()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            st_aligned._trim_common_channels(misalignment_threshold=0.1)
+        assert not [w for w in caught if issubclass(w.category, UserWarning)]
+        assert len(st_aligned) == 3
+
     def test_write_empty_stream(self):
         """
         Tests error message when trying to write an empty stream

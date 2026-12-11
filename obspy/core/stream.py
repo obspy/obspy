@@ -3493,13 +3493,19 @@ seismometer_correction_simulation.html#using-a-resp-file>`_.
             groups[group_by.format(**tr.stats)].append(tr)
         return dict(groups)
 
-    def _trim_common_channels(self):
+    def _trim_common_channels(self, misalignment_threshold=1e-2):
         """
         Trim all channels that have the same ID down to the component character
         to the earliest common start time and latest common end time. Works in
         place.
+
+        :type misalignment_threshold: float, optional
+        :param misalignment_threshold: Threshold value for sub-sample
+            misalignments of sampling points passed to
+            :meth:`~obspy.core.stream.Stream._cleanup` (fraction of sampling
+            interval, from 0 to 0.5). Default is ``1e-2``.
         """
-        self._cleanup()
+        self._cleanup(misalignment_threshold=misalignment_threshold)
         channel_infos = self._get_common_channels_info()
         new_traces = []
         for (net, sta, loc, cha_pattern), infos in channel_infos.items():
@@ -3508,6 +3514,21 @@ seismometer_correction_simulation.html#using-a-resp-file>`_.
             st.trim(infos["start"], infos["end"])
             for _, _, _, _, start_, end_, _, _ in infos["gaps"]:
                 st = st.cutout(start_, end_)
+            channel_counts = {
+                cha: len(st.select(channel=cha))
+                for cha in infos["channels"]
+            }
+            if len(set(channel_counts.values())) > 1:
+                msg = (
+                    f"Channels matching '{net}.{sta}.{loc}.{cha_pattern}' "
+                    f"could not be trimmed to an equal number of traces "
+                    f"({channel_counts}). This can happen when sub-sample "
+                    f"misalignment exceeds misalignment_threshold="
+                    f"{misalignment_threshold}; try merging with a larger "
+                    f"threshold first, e.g. "
+                    f"`st.merge(method=-1, misalignment_threshold=0.1)`."
+                )
+                warnings.warn(msg, UserWarning)
             new_traces += st.traces
         self.traces = new_traces
 
