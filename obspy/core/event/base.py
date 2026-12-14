@@ -50,6 +50,7 @@ class QuantityError(AttribDict):
     defaults = {"uncertainty": None, "lower_uncertainty": None,
                 "upper_uncertainty": None, "confidence_level": None}
     warn_on_non_default_key = True
+    do_not_warn_on = ["extra"]
 
     def __init__(self, uncertainty=None, lower_uncertainty=None,
                  upper_uncertainty=None, confidence_level=None):
