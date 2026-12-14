@@ -330,8 +330,6 @@ class Unpickler(object):
             if upper_uncertainty is not None:
                 error.upper_uncertainty = upper_uncertainty
 
-        # Silent QuantityError warning for extra attribute
-        error.do_not_warn_on.append('extra')
         self._extra(el, error)
 
         return value, error

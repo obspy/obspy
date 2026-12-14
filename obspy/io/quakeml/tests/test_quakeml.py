@@ -1139,3 +1139,12 @@ class TestQuakeML():
         assert extra == cat2.extra
         assert ('custom1', custom1) in cat2.extra.items()
         assert ('custom2', custom2) in cat2.extra.items()
+
+    def test_quantity_warnings_stay_local(self, testdata, monkeypatch):
+        from obspy.core.event.base import QuantityError
+
+        monkeypatch.setattr(AttribDict, "do_not_warn_on", [])
+        for _ in range(2):
+            _read_quakeml(testdata["iris_events.xml"])
+            assert AttribDict.do_not_warn_on == []
+            assert QuantityError.do_not_warn_on.count("extra") == 1
