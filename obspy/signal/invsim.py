@@ -375,15 +375,15 @@ def paz_to_freq_resp(poles, zeros, scale_fac, t_samp, nfft, freq=False):
     :rtype: :class:`numpy.ndarray` complex128
     :return: Frequency response of PAZ of length nfft
     """
-    n = nfft // 2
     b, a = scipy.signal.zpk2tf(zeros, poles, scale_fac)
     # a has to be a list for the scipy.signal.freqs() call later but zpk2tf()
     # strangely returns it as an integer.
     if not isinstance(a, np.ndarray) and a == 1.0:
         a = [1.0]
-    fy = 1 / (t_samp * 2.0)
-    # start at zero to get zero for offset / DC of fft
-    f = np.linspace(0, fy, n + 1)
+    # DFT bin centers of a one-sided real FFT (np.fft.rfft), including DC.
+    # np.linspace(0, Nyquist, nfft//2+1) is only correct for even nfft; for
+    # odd nfft the last bin lies below Nyquist (see #3844).
+    f = np.fft.rfftfreq(nfft, d=t_samp)
     _w, h = scipy.signal.freqs(b, a, f * 2 * np.pi)
     if freq:
         return h, f

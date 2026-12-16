@@ -8,6 +8,8 @@ Changes:
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
+   * paz_to_freq_resp: use the one-sided real FFT frequency grid so odd nfft
+     lengths match the DFT bins (see #3844)
 
 1.5.1 (doi: 10.5281/zenodo.22108563)
 ====================================
