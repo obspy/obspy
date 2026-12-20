@@ -1139,3 +1139,37 @@ class TestQuakeML():
         assert extra == cat2.extra
         assert ('custom1', custom1) in cat2.extra.items()
         assert ('custom2', custom2) in cat2.extra.items()
+
+    def test_custom_tag_with_only_non_custom_children(self):
+        """
+        A custom tag whose nested tags are not in a custom namespace (QuakeML
+        namespace or no namespace at all) used to make reading fail with
+        "AttributeError: extra", see #3266.
+        """
+        xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<q:quakeml xmlns:q="http://quakeml.org/xmlns/quakeml/1.2"
+           xmlns="http://quakeml.org/xmlns/bed/1.2"
+           xmlns:ee="http://example.org/custom">
+  <eventParameters publicID="smi:local/catalog">
+    <event publicID="smi:local/event">
+      <origin publicID="smi:local/origin">
+        <time><value>2020-01-01T00:00:00Z</value></time>
+        <latitude><value>10.0</value></latitude>
+        <longitude><value>20.0</value></longitude>
+        <quality>
+          <usedPhaseCount>10</usedPhaseCount>
+          <ee:first><text>quakeml namespace</text></ee:first>
+          <ee:second><text xmlns="">no namespace</text></ee:second>
+        </quality>
+      </origin>
+    </event>
+  </eventParameters>
+</q:quakeml>
+"""
+        with io.BytesIO(xml) as buf:
+            cat = read_events(buf, format='QUAKEML')
+        quality = cat[0].origins[0].quality
+        assert quality.used_phase_count == 10
+        for name in ('first', 'second'):
+            assert quality.extra[name]['namespace'] == \
+                'http://example.org/custom'
