@@ -1025,7 +1025,12 @@ class Unpickler(object):
             if len(el):
                 sub_obj = AttribDict()
                 self._extra(el, sub_obj)
-                value = sub_obj.extra
+                # nested tags without a custom namespace are not stored in
+                # extra, so there might be nothing to take from sub_obj
+                if "extra" in sub_obj:
+                    value = sub_obj.extra
+                else:
+                    value = el.text
             else:
                 value = el.text
             try:
