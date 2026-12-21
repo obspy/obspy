@@ -16,8 +16,9 @@ void recstalta(double *a, double *charfct, int ndat, int nsta, int nlta) {
     double lta = 0.0;
 
     for (i=1;i<ndat;i++) {
-        sta = csta * pow(a[i],2) + (1-csta)*sta;
-        lta = clta * pow(a[i],2) + (1-clta)*lta;
+        double sq = pow(a[i], 2);
+        sta = csta * sq + (1-csta)*sta;
+        lta = clta * sq + (1-clta)*lta;
         charfct[i] = sta/lta;
     }
 
