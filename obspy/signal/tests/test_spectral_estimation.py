@@ -764,6 +764,24 @@ class TestPsd:
             current = start.ns + (i * 30 * 60) * 1e9
             assert time == current
 
+    def test_ppsd_gapless_psd(self, _ppsd):
+        # Consecutive spectra should share one spectrogram mesh.
+        times = _ppsd.times_processed
+        psds = _ppsd.psd_values.copy()
+        segments = _ppsd._get_gapless_psd()
+        assert len(segments) == 1
+        assert segments[0][0] == times
+        np.testing.assert_array_equal(segments[0][1], psds)
+
+        # Removing the third spectrum leaves a pair and a singleton.
+        _ppsd._times_processed.pop(2)
+        _ppsd._binned_psds.pop(2)
+        first, last = _ppsd._get_gapless_psd()
+        assert first[0] == times[:2]
+        assert last[0] == times[3:]
+        np.testing.assert_array_equal(first[1], psds[:2])
+        np.testing.assert_array_equal(last[1], psds[3:])
+
     def test_ppsd_spectrogram_plot(self, testdata, image_path):
         """
         Test spectrogram type plot of PPSD
