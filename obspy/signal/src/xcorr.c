@@ -12,9 +12,140 @@
 #include <memory.h>
 #include <float.h>
 
+/*
+ * Compute unnormalized cross-correlation for lags [-eff_lag, +eff_lag]
+ * processing 4 adjacent lags in parallel while preserving exact left-to-right
+ * summation order per lag (0 ULP vs scalar loop).
+ */
+static void xcorr_compute_lags(const float *tra1,
+                               const float *tra2,
+                               double *corp,
+                               int ndat1,
+                               int eff_lag)
+{
+    const int corp_len = 2 * eff_lag + 1;
+    int a, b;
+
+    /* Negative lags: a in [0, eff_lag), lag = eff_lag - a */
+    a = 0;
+    while (a + 4 <= eff_lag)
+    {
+        const int l0 = eff_lag - a;
+        const int l3 = l0 - 3;
+        const int common_len = ndat1 - l0;
+        if (common_len > 0)
+        {
+            double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
+            const float *p2 = tra2 + l3;
+            for (b = 0; b < common_len; b++)
+            {
+                const float t1 = tra1[b];
+                acc0 += (double)(p2[b]     * t1);
+                acc1 += (double)(p2[b + 1] * t1);
+                acc2 += (double)(p2[b + 2] * t1);
+                acc3 += (double)(p2[b + 3] * t1);
+            }
+            if (common_len < ndat1 - (l0 - 1))
+            {
+                acc2 += (double)(tra2[common_len + (l0 - 1)] * tra1[common_len]);
+            }
+            for (b = common_len; b < ndat1 - (l0 - 2); b++)
+            {
+                acc1 += (double)(tra2[b + (l0 - 2)] * tra1[b]);
+            }
+            for (b = common_len; b < ndat1 - l3; b++)
+            {
+                acc0 += (double)(tra2[b + l3] * tra1[b]);
+            }
+            corp[a]     = acc3;
+            corp[a + 1] = acc2;
+            corp[a + 2] = acc1;
+            corp[a + 3] = acc0;
+            a += 4;
+        }
+        else
+        {
+            break;
+        }
+    }
+    for (; a < eff_lag; a++)
+    {
+        const int lag = eff_lag - a;
+        double acc = 0.0;
+        for (b = 0; b < ndat1 - lag; b++)
+        {
+            acc += (double)(tra2[b + lag] * tra1[b]);
+        }
+        corp[a] = acc;
+    }
+
+    /* Zero lag: a == eff_lag */
+    {
+        double acc = 0.0;
+        for (b = 0; b < ndat1; b++)
+        {
+            acc += (double)(tra2[b] * tra1[b]);
+        }
+        corp[eff_lag] = acc;
+    }
+
+    /* Positive lags: a in [eff_lag + 1, corp_len), lag = a - eff_lag */
+    a = eff_lag + 1;
+    while (a + 4 <= corp_len)
+    {
+        const int l0 = a - eff_lag;
+        const int l3 = l0 + 3;
+        const int common_p = ndat1 - l3;
+        if (common_p > 0)
+        {
+            double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
+            const float *p1 = tra1 + l0;
+            for (b = 0; b < common_p; b++)
+            {
+                const float t2 = tra2[b];
+                acc0 += (double)(p1[b]     * t2);
+                acc1 += (double)(p1[b + 1] * t2);
+                acc2 += (double)(p1[b + 2] * t2);
+                acc3 += (double)(p1[b + 3] * t2);
+            }
+            for (b = common_p; b < ndat1 - l0; b++)
+            {
+                acc0 += (double)(tra1[b + l0] * tra2[b]);
+            }
+            for (b = common_p; b < ndat1 - (l0 + 1); b++)
+            {
+                acc1 += (double)(tra1[b + (l0 + 1)] * tra2[b]);
+            }
+            if (common_p < ndat1 - (l0 + 2))
+            {
+                acc2 += (double)(tra1[common_p + (l0 + 2)] * tra2[common_p]);
+            }
+            corp[a]     = acc0;
+            corp[a + 1] = acc1;
+            corp[a + 2] = acc2;
+            corp[a + 3] = acc3;
+            a += 4;
+        }
+        else
+        {
+            break;
+        }
+    }
+    for (; a < corp_len; a++)
+    {
+        const int lag = a - eff_lag;
+        double acc = 0.0;
+        for (b = 0; b < ndat1 - lag; b++)
+        {
+            acc += (double)(tra1[b + lag] * tra2[b]);
+        }
+        corp[a] = acc;
+    }
+}
+
 int X_corr(float *tr1, float *tr2, double *corp, int param, int ndat1, int ndat2, int *shift, double* coe_p)
 {
-    int a, b;
+    int a;
     int len;
     float *tra1;
     float *tra2;
@@ -121,21 +252,9 @@ int X_corr(float *tr1, float *tr2, double *corp, int param, int ndat1, int ndat2
 
         if(flag == 0)
         {
+            xcorr_compute_lags(tra1, tra2, corp, ndat1, eff_lag);
             for (a=0;a<(2*eff_lag+1);a++) /* <------------- */
             {
-                corp[a]= 0;
-                if((eff_lag-a)>= 0)
-                {
-                    for (b=0;b<(ndat1 - (eff_lag-a));b++)
-                    {
-                        corp[a] += tra2[b+eff_lag-a] * tra1[b];
-                    }  /* for b to .. */
-                }else{
-                    for (b=0;b<(ndat1 - (a-eff_lag));b++)
-                    {
-                        corp[a] += tra1[b+a-eff_lag] * tra2[b];
-                    }  /* for b to .. */
-                }
                 if (fabs(corp[a]) > cmax)
                 {
                     cmax = fabs(corp[a]);
