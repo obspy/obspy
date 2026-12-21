@@ -541,7 +541,7 @@ def polarization_analysis(stream, win_len, win_frac, frqlow, frqhigh, stime,
     spoint, _epoint = _get_s_point(stream, stime, etime)
     if method.lower() == "vidale":
         res = vidale_adapt(stream, var_noise, fs, frqlow, frqhigh, spoint,
-                           stime, etime)
+                           stime, etime, adaptive=adaptive)
     else:
         nsamp = int(win_len * fs)
         nstep = int(nsamp * win_frac)
