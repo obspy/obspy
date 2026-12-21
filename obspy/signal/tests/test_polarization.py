@@ -232,6 +232,19 @@ class TestPolarization():
         assert np.allclose(out["timestamp"] - out["timestamp"][0],
                            np.arange(0, 97.85, 0.05), rtol=1e-5)
 
+    def test_polarization_vidale_fixed_window(self):
+        st = _create_rotating_test_data(fs=20.0, npts=128, f0=3.0)
+        t = st[0].stats.starttime
+        e = st[0].stats.endtime
+        out = polarization.polarization_analysis(
+            st, win_len=1.0, win_frac=0.5, frqlow=1.0, frqhigh=5.0,
+            stime=t, etime=e, method="vidale", adaptive=False)
+
+        # The fixed window spans 3 s, so the last centre is 1.5 s
+        # before the end. Adaptive windows at 3 Hz extend further.
+        expected = (e - 1.5).timestamp
+        assert out["timestamp"][-1] == pytest.approx(expected, abs=1e-6)
+
     def test_polarization_vidale_windowed_covariance(self):
         """
         Regression test for :issue:`3725`.
