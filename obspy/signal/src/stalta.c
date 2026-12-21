@@ -6,8 +6,10 @@
 #---------------------------------------------------------------------*/
 
 #include <math.h>
+#include <stdlib.h>
 
 #define OPTIMIZED_VERSION
+#define STALTA_STACK_RING 1024
 
 typedef struct _headS {
     int N;
@@ -23,6 +25,10 @@ int stalta(const headS *head, const double *data, double *charfct)
 #ifdef OPTIMIZED_VERSION
     double buf;
     const double frac = (double) head->Nlta / (double) head->Nsta;
+    double stack_ring[STALTA_STACK_RING];
+    double *ring = NULL;
+    double *heap_ring = NULL;
+    int sta_pos, lta_pos;
 #else
     int j;
 #endif
@@ -32,23 +38,64 @@ int stalta(const headS *head, const double *data, double *charfct)
     }
 
 #ifdef OPTIMIZED_VERSION
-    for (i = 0; i < head->Nsta; ++i) {
-        sta += pow(data[i], 2);
-        charfct[i] = 0.;
+    if (head->Nlta > 0 && head->Nlta <= STALTA_STACK_RING) {
+        ring = stack_ring;
+    } else if (head->Nlta > STALTA_STACK_RING) {
+        heap_ring = (double *) malloc((size_t) head->Nlta * sizeof(double));
+        ring = heap_ring;
     }
-    lta = sta;
-    for (i = head->Nsta; i < head->Nlta; ++i) {
-        buf = pow(data[i], 2);
-        lta += buf;
-        sta += buf - pow(data[i - head->Nsta], 2);
-        charfct[i] = 0.;
-    }
-    charfct[head->Nlta - 1] = sta / lta * frac;
-    for (i = head->Nlta; i < head->N; ++i) {
-        buf = pow(data[i], 2);
-        sta += buf - pow(data[i - head->Nsta], 2);
-        lta += buf - pow(data[i - head->Nlta], 2);
-        charfct[i] = sta / lta * frac;
+
+    if (ring != NULL) {
+        for (i = 0; i < head->Nsta; ++i) {
+            buf = pow(data[i], 2);
+            sta += buf;
+            ring[i] = buf;
+            charfct[i] = 0.;
+        }
+        lta = sta;
+        for (i = head->Nsta; i < head->Nlta; ++i) {
+            buf = pow(data[i], 2);
+            lta += buf;
+            sta += buf - ring[i - head->Nsta];
+            ring[i] = buf;
+            charfct[i] = 0.;
+        }
+        charfct[head->Nlta - 1] = sta / lta * frac;
+        lta_pos = 0;
+        sta_pos = head->Nlta - head->Nsta;
+        for (i = head->Nlta; i < head->N; ++i) {
+            buf = pow(data[i], 2);
+            sta += buf - ring[sta_pos];
+            lta += buf - ring[lta_pos];
+            ring[lta_pos] = buf;
+            if (++sta_pos == head->Nlta) {
+                sta_pos = 0;
+            }
+            if (++lta_pos == head->Nlta) {
+                lta_pos = 0;
+            }
+            charfct[i] = sta / lta * frac;
+        }
+        free(heap_ring);
+    } else {
+        for (i = 0; i < head->Nsta; ++i) {
+            sta += pow(data[i], 2);
+            charfct[i] = 0.;
+        }
+        lta = sta;
+        for (i = head->Nsta; i < head->Nlta; ++i) {
+            buf = pow(data[i], 2);
+            lta += buf;
+            sta += buf - pow(data[i - head->Nsta], 2);
+            charfct[i] = 0.;
+        }
+        charfct[head->Nlta - 1] = sta / lta * frac;
+        for (i = head->Nlta; i < head->N; ++i) {
+            buf = pow(data[i], 2);
+            sta += buf - pow(data[i - head->Nsta], 2);
+            lta += buf - pow(data[i - head->Nlta], 2);
+            charfct[i] = sta / lta * frac;
+        }
     }
 #else
     for (i = 0; i < head->Nlta - 1; ++i) {
