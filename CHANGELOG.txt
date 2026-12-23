@@ -8,6 +8,8 @@ Changes:
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
+   * fix recursive_sta_lta() returning uninitialized memory as its first sample
+     when nlta is not smaller than the number of samples.
 
 1.5.1 (doi: 10.5281/zenodo.22108563)
 ====================================

@@ -82,6 +82,19 @@ class TestTrigger():
             clibsignal.recstalta(
                 np.array([1], dtype=np.int32), charfct, ndat, 5, 10)
 
+    @pytest.mark.parametrize("ndat, nlta", [(1, 10), (8, 10), (10, 10),
+                                            (20, 10)])
+    def test_rec_sta_lta_c_writes_first_sample(self, ndat, nlta):
+        """
+        The C routine has to set every output sample, the first one included.
+        recursive_sta_lta() hands it an uninitialized array.
+        """
+        data = np.ones(ndat, dtype=np.float64)
+        charfct = np.full(ndat, -1.0)
+        clibsignal.recstalta(data, charfct, ndat, 5, nlta)
+        assert charfct[0] == 0.0
+        assert np.all(charfct >= 0.0)
+
     def test_pk_baer(self, testdata):
         """
         Test pk_baer against implementation for UNESCO short course
