@@ -8,6 +8,9 @@ Changes:
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
+   * fix lanczos_interpolation() ignoring its "window" parameter. "hanning"
+     and "blackman" gave the same output as "lanczos", and unknown window names
+     were accepted. Such names now raise a ValueError.
 
 1.5.1 (doi: 10.5281/zenodo.22108563)
 ====================================

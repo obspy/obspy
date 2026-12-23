@@ -5,6 +5,7 @@ The interpolation test suite for ObsPy.
 """
 import numpy as np
 import matplotlib.pyplot as plt
+import pytest
 
 from obspy.signal.interpolation import (lanczos_interpolation,
                                         calculate_lanczos_kernel,
@@ -112,6 +113,32 @@ class TestInterpolation:
 
         np.testing.assert_allclose(data[220:620], output[200:600], atol=1E-4,
                                    rtol=1E-4)
+
+    @pytest.mark.parametrize(
+        "window", ["lanczos", "hanning", "blackman", "Hanning"])
+    def test_lanczos_interpolation_window(self, window):
+        """
+        The requested window has to be the one applied to the data.
+        """
+        data = np.random.RandomState(815).standard_normal(30)
+        a = 4
+        positions = 0.7 * np.arange(40) + 0.25
+        expected = [
+            np.sum(data * calculate_lanczos_kernel(
+                position - np.arange(len(data)), a, window)["full_kernel"])
+            for position in positions]
+
+        output = lanczos_interpolation(
+            data, old_start=0.0, old_dt=1.0, new_start=0.25, new_dt=0.7,
+            new_npts=40, a=a, window=window)
+
+        np.testing.assert_allclose(output, expected, rtol=0, atol=1E-12)
+
+    def test_lanczos_interpolation_invalid_window(self):
+        with pytest.raises(ValueError, match="Invalid window"):
+            lanczos_interpolation(
+                np.arange(10.0), old_start=0.0, old_dt=1.0, new_start=0.0,
+                new_dt=0.5, new_npts=10, a=2, window="hamming")
 
     def test_plot_lanczos_window(self, image_path):
         """

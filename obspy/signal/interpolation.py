@@ -296,11 +296,16 @@ def lanczos_interpolation(data, old_start, old_dt, new_start, new_dt, new_npts,
     if a < 1:
         raise ValueError("a must be at least 1.")
 
+    window = window.lower()
+    if window not in _LANCZOS_KERNEL_MAP:
+        valid = ", ".join(sorted(_LANCZOS_KERNEL_MAP))
+        raise ValueError(f"Invalid window. Valid windows: {valid}")
+
     return_data = np.zeros(new_npts, dtype=np.float64)
 
     clibsignal.lanczos_resample(
         np.require(data, dtype=np.float64), return_data, dt_factor, offset,
-        len(data), len(return_data), int(a), 0)
+        len(data), len(return_data), int(a), _LANCZOS_KERNEL_MAP[window])
     return return_data
 
 
