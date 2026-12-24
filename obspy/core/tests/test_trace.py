@@ -2759,7 +2759,7 @@ class TestTrace:
             'nuttall': {},
             'parzen': {},
             'triang': {}}
-        eps = _get_entry_points('obspy.plugin.taper')
+        eps = _get_entry_points('obspy.plugin.taper').copy()
         # cosine is not from scipy, leave it out here
         eps.pop('cosine')
 
