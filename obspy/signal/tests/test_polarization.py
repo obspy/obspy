@@ -3,12 +3,15 @@
 """
 The polarization.core test suite.
 """
+import warnings
+
 import numpy as np
 import pytest
 from scipy import signal
 
 import obspy
 from obspy.signal import polarization, util
+from obspy.signal.array_analysis import get_spoint
 
 
 def _create_test_data():
@@ -298,3 +301,58 @@ class TestPolarization():
         # orientation away from the known (noise-free) reference values
         assert np.allclose(out["azimuth"], 26.56505117707799, atol=1e-4)
         assert np.allclose(out["incidence"], 65.905157447889309, atol=1e-4)
+
+    @pytest.mark.parametrize("method", ["pm", "flinn", "vidale"])
+    @pytest.mark.parametrize("order", ["ZNE", "ENZ"])
+    def test_polarization_different_start_times(self, method, order):
+        """
+        Traces that start at different times must not be shifted against each
+        other. The difference in start times was used in seconds instead of
+        samples.
+        """
+        st = _create_rotating_test_data(npts=600)
+        start = st[0].stats.starttime
+        kwargs = dict(win_len=2.0, win_frac=0.5, frqlow=1.0, frqhigh=5.0,
+                      stime=start + 5, etime=start + 25, method=method)
+        expected = polarization.polarization_analysis(
+            st.copy().trim(start + 2), **kwargs)
+
+        st = obspy.Stream([st.select(component=c)[0] for c in order])
+        st.select(component="N")[0].trim(start + 0.5)
+        st.select(component="E")[0].trim(start + 2)
+        out = polarization.polarization_analysis(st, **kwargs)
+
+        # Vidale's adaptive window depends slightly on the trace length
+        n = min(len(out["azimuth"]), len(expected["azimuth"]))
+        assert n > 15
+        for key in ["azimuth", "incidence"]:
+            np.testing.assert_allclose(out[key][:n], expected[key][:n],
+                                       atol=1.0)
+
+    def test_get_s_point(self):
+        """
+        Offsets are in samples, like in array_analysis.get_spoint().
+        """
+        st = _create_test_data()
+        start, end = st[0].stats.starttime, st[0].stats.endtime
+        st[1].trim(start + 0.5, end - 1.5)
+        st[2].trim(start + 3, end - 2)
+        spoint, epoint = polarization._get_s_point(st, start + 4, end - 5)
+        np.testing.assert_array_equal(spoint, [80, 70, 20])
+        np.testing.assert_array_equal(epoint, [100, 70, 60])
+        expected = get_spoint(st, start + 4, end - 5)
+        np.testing.assert_array_equal([spoint, epoint], expected)
+
+    def test_get_s_point_warns_about_subsample_shift(self):
+        """
+        Warn only if the samples of the traces are not aligned.
+        """
+        st = _create_test_data()
+        start, end = st[0].stats.starttime, st[0].stats.endtime
+        st[1].trim(start + 0.5)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            polarization._get_s_point(st, start + 1, end)
+        st[1].stats.starttime -= 0.02
+        with pytest.warns(UserWarning, match="Difference in start times"):
+            polarization._get_s_point(st, start + 1, end - 1)

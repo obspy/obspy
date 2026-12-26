@@ -453,20 +453,15 @@ def _get_s_point(stream, stime, etime):
     if eearliest < etime:
         msg = "Specified end time is after earliest end time in stream"
         raise ValueError(msg)
-    for i in range(nostat):
-        offset = int(((stime - slatest) / stream[i].stats.delta + 1.))
-        negoffset = int(((eearliest - etime) / stream[i].stats.delta + 1.))
-        diffstart = slatest - stream[i].stats.starttime
-        frac, _ = math.modf(diffstart)
-        spoint[i] = int(diffstart)
-        if frac > stream[i].stats.delta * 0.25:
+    for i, tr in enumerate(stream):
+        df = tr.stats.sampling_rate
+        # offsets are in samples, see get_spoint() in array_analysis
+        spoint[i] = int((stime - tr.stats.starttime) * df + .5)
+        epoint[i] = int((tr.stats.endtime - etime) * df + .5)
+        diffstart = (slatest - tr.stats.starttime) * df
+        if abs(diffstart - round(diffstart)) > 0.25:
             msg = "Difference in start times exceeds 25% of sampling rate"
             warnings.warn(msg)
-        spoint[i] += offset
-        diffend = stream[i].stats.endtime - eearliest
-        frac, _ = math.modf(diffend)
-        epoint[i] = int(diffend)
-        epoint[i] += negoffset
 
     return spoint, epoint
 
@@ -538,6 +533,9 @@ def polarization_analysis(stream, win_len, win_frac, frqlow, frqhigh, stime,
         print(stream)
         print("stime = " + str(stime) + ", etime = " + str(etime))
 
+    if method.lower() == "vidale":
+        # vidale_adapt() expects the offsets in the order E, N, Z
+        stream.sort()
     spoint, _epoint = _get_s_point(stream, stime, etime)
     if method.lower() == "vidale":
         res = vidale_adapt(stream, var_noise, fs, frqlow, frqhigh, spoint,
