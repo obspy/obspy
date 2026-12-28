@@ -329,6 +329,39 @@ class TestPolarization():
             np.testing.assert_allclose(out[key][:n], expected[key][:n],
                                        atol=1.0)
 
+    def test_polarization_vidale_window_length_uses_offsets(self):
+        """
+        The adaptive window length must come from the instantaneous frequency
+        at the same time as the data. It was taken from the wrong time if the
+        traces start before ``stime``.
+        """
+        # the frequency changes from 2 Hz to 8 Hz and the azimuth oscillates
+        fs = 100.0
+        t = np.arange(4000) / fs
+        sig = np.sin(2 * np.pi * np.where(t < 20, 2, 8) * t)
+        azimuth = np.deg2rad(45 + 30 * np.sin(2 * np.pi * t / 3))
+        incidence = np.deg2rad(40)
+        st = obspy.Stream()
+        for comp, data in (("Z", sig * np.cos(incidence)),
+                           ("N", -sig * np.sin(incidence) * np.cos(azimuth)),
+                           ("E", -sig * np.sin(incidence) * np.sin(azimuth))):
+            st += obspy.Trace(data, {"sampling_rate": fs,
+                                     "channel": "BH" + comp})
+        start = st[0].stats.starttime
+        kwargs = dict(win_len=2.0, win_frac=0.1, frqlow=1.0, frqhigh=10.0,
+                      stime=start + 4, etime=start + 36, method="vidale")
+        expected = polarization.polarization_analysis(
+            st.copy().trim(start + 4), **kwargs)
+
+        for starts in [(0, 0, 0), (0, 2, 0.5)]:
+            st2 = st.copy()
+            for tr, shift in zip(st2, starts):
+                tr.trim(start + shift)
+            out = polarization.polarization_analysis(st2, **kwargs)
+            assert len(out["azimuth"]) == len(expected["azimuth"])
+            np.testing.assert_allclose(out["azimuth"], expected["azimuth"],
+                                       atol=0.5)
+
     def test_get_s_point(self):
         """
         Offsets are in samples, like in array_analysis.get_spoint().
