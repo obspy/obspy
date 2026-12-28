@@ -1613,7 +1613,8 @@ class PPSD(object):
     def _split_lists(self, times, psds):
         """
         """
-        t_diff_gapless = self.step * 1e9
+        # Match the integer nanoseconds used by UTCDateTime.
+        t_diff_gapless = round(self.step * 1e9)
         gap_indices = np.argwhere(np.diff(times) - t_diff_gapless)
         gap_indices = (gap_indices.flatten() + 1).tolist()
 
