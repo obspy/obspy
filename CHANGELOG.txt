@@ -10,6 +10,7 @@ Changes:
      URL_MAPPINGS; excluded from the mass downloader by default like
      RASPISHAKE (see #3805)
  - obspy.signal:
+   * speed up polarization.eigval by computing one covariance matrix per window
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
 
