@@ -239,7 +239,9 @@ def vidale_adapt(stream, noise_thres, fs, flow, fhigh, spoint, stime, etime,
     covmat = np.zeros([3, 3], dtype=np.complex128)
     while True:
         if adaptive:
-            adapt = int(3.0 * w * fs / (zi[offset] + ni[offset] + ei[offset]))
+            adapt = int(3.0 * w * fs / (zi[spoint[2] + offset] +
+                                        ni[spoint[1] + offset] +
+                                        ei[spoint[0] + offset]))
             # in order to account for errors in the inst freq estimation
             if adapt > int(3.0 * fs / flow):
                 adapt = int(3.0 * fs / flow)
