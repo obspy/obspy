@@ -782,6 +782,13 @@ class TestPsd:
         np.testing.assert_array_equal(first[1], psds[:2])
         np.testing.assert_array_equal(last[1], psds[3:])
 
+    def test_split_lists_fractional_overlap(self):
+        # 80% overlap gives a 720 s step, slightly less in floating point.
+        ppsd = PPSD(Stats(), metadata=None, overlap=0.8)
+        times = [UTCDateTime(t).ns for t in (0, 720, 1440, 2880)]
+        segments = ppsd._split_lists(times, [1, 2, 3, 4])
+        assert segments == [(times[:3], [1, 2, 3]), (times[3:], [4])]
+
     def test_ppsd_spectrogram_plot(self, testdata, image_path):
         """
         Test spectrogram type plot of PPSD
