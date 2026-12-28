@@ -12,7 +12,7 @@ Changes:
  - obspy.core:
    * stream: emit a warning in Stream.write() when trace ID fields exceed the
      length supported by the file format and would be silently truncated
-     (currently MSEED) (see #XXXX)
+     (currently MSEED) (see #3863)
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
