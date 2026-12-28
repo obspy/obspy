@@ -57,7 +57,6 @@ def eigval(datax, datay, dataz, fk, normf=1.0):
     datax = np.atleast_2d(datax)
     datay = np.atleast_2d(datay)
     dataz = np.atleast_2d(dataz)
-    covmat = np.zeros([3, 3])
     leigenv1 = np.zeros(datax.shape[0], dtype=np.float64)
     leigenv2 = np.zeros(datax.shape[0], dtype=np.float64)
     leigenv3 = np.zeros(datax.shape[0], dtype=np.float64)
@@ -66,15 +65,7 @@ def eigval(datax, datay, dataz, fk, normf=1.0):
     plan = np.zeros(datax.shape[0], dtype=np.float64)
     i = 0
     for i in range(datax.shape[0]):
-        covmat[0][0] = np.cov(datax[i, :], rowvar=False)
-        covmat[0][1] = covmat[1][0] = np.cov(datax[i, :], datay[i, :],
-                                             rowvar=False)[0, 1]
-        covmat[0][2] = covmat[2][0] = np.cov(datax[i, :], dataz[i, :],
-                                             rowvar=False)[0, 1]
-        covmat[1][1] = np.cov(datay[i, :], rowvar=False)
-        covmat[1][2] = covmat[2][1] = np.cov(dataz[i, :], datay[i, :],
-                                             rowvar=False)[0, 1]
-        covmat[2][2] = np.cov(dataz[i, :], rowvar=False)
+        covmat = np.cov([datax[i, :], datay[i, :], dataz[i, :]])
         _eigvec, eigenval, _v = (np.linalg.svd(covmat))
         eigenv = np.sort(eigenval)
         leigenv1[i] = eigenv[0]
