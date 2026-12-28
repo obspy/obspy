@@ -245,6 +245,19 @@ class TestPolarization():
         expected = (e - 1.5).timestamp
         assert out["timestamp"][-1] == pytest.approx(expected, abs=1e-6)
 
+    def test_polarization_vidale_narrow_band(self):
+        st = _create_rotating_test_data(fs=20.0, npts=128, f0=4.5)
+        t = st[0].stats.starttime
+        e = st[0].stats.endtime
+        out = polarization.polarization_analysis(
+            st, win_len=1.0, win_frac=0.5, frqlow=4.0, frqhigh=5.0,
+            stime=t, etime=e, method="vidale", adaptive=False)
+
+        # Half the 3 s window is longer than the usual 3 / flow delay.
+        assert out["timestamp"][0] == (t + 1.5).timestamp
+        assert out["timestamp"][-1] == (e - 1.5).timestamp
+        assert np.isfinite(out["azimuth"]).all()
+
     def test_polarization_vidale_windowed_covariance(self):
         """
         Regression test for :issue:`3725`.
