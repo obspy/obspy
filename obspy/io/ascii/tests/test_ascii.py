@@ -716,3 +716,22 @@ class TestASCII():
         stream = _read_slist(testfile)
         stream.verify()
         assert stream[0].data.dtype.name == "float32"
+
+
+@pytest.mark.parametrize("fmt, sample", [
+    ("SLIST", "23"),
+    ("TSPAIR", "2000-01-01T00:00:00.000000  23"),
+])
+@pytest.mark.parametrize("headonly", [False, True])
+def test_read_without_optional_quality(fmt, sample, headonly, tmp_path):
+    path = tmp_path / "timeseries.txt"
+    path.write_text(
+        "TIMESERIES XX_STA__BHZ, 1 samples, 1 sps, "
+        f"2000-01-01T00:00:00.000000, {fmt}, INTEGER, Counts\n{sample}\n",
+        encoding="ascii",
+    )
+    trace = read(str(path), format=fmt, headonly=headonly)[0]
+    assert trace.id == "XX.STA..BHZ"
+    assert trace.stats.npts == 1
+    assert trace.data.tolist() == ([] if headonly else [23])
+    assert "mseed" not in trace.stats
