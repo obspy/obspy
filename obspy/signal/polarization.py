@@ -236,6 +236,10 @@ def vidale_adapt(stream, noise_thres, fs, flow, fhigh, spoint, stime, etime,
     res = []
 
     offset = int(3 * fs / flow)
+    if not adaptive:
+        adapt = max(int(3. * fs / (fhigh - flow)), offset)
+        # A narrow band can put the first window before stime.
+        offset = max(offset, math.ceil(adapt / 2))
     covmat = np.zeros([3, 3], dtype=np.complex128)
     while True:
         if adaptive:
@@ -248,8 +252,6 @@ def vidale_adapt(stream, noise_thres, fs, flow, fhigh, spoint, stime, etime,
             # XXX: was adapt /= 2
             adapt //= 2
             adapt = (2 * adapt) + 1
-        else:
-            adapt = max(int(3. * fs / (fhigh - flow)), int(3. * fs / flow))
         newstart = stime + offset / fs
         if (newstart + (adapt / 2) / fs) > etime:
             break
@@ -541,7 +543,7 @@ def polarization_analysis(stream, win_len, win_frac, frqlow, frqhigh, stime,
     spoint, _epoint = _get_s_point(stream, stime, etime)
     if method.lower() == "vidale":
         res = vidale_adapt(stream, var_noise, fs, frqlow, frqhigh, spoint,
-                           stime, etime)
+                           stime, etime, adaptive=adaptive)
     else:
         nsamp = int(win_len * fs)
         nstep = int(nsamp * win_frac)
