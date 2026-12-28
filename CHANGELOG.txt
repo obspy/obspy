@@ -4,7 +4,7 @@
 Changes:
  - obspy.io.ascii:
    * fix reading SLIST and TSPAIR files whose header has no quality code, which
-     is optional
+     is optional (see #3862)
 
 1.5.2 (doi: 10.5281/zenodo.24314001)
 ====================================
