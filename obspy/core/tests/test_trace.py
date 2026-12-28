@@ -8,6 +8,7 @@ from unittest import mock
 from packaging.version import parse as parse_version
 import numpy as np
 import numpy.ma as ma
+from scipy.signal import resample
 
 from obspy import Stream, Trace, __version__, read, read_inventory
 from obspy import UTCDateTime as UTC
@@ -1655,6 +1656,28 @@ class TestTrace:
         assert tr_4.stats.endtime == tr.stats.endtime - 9.0 / 100.0
         assert tr_4.stats.sampling_rate == 10.0
         assert tr_4.stats.starttime == tr.stats.starttime
+
+    def test_resample_nyquist_amplitude(self):
+        """
+        Downsampling preserves the windowed amplitude at the new Nyquist.
+        """
+        tr = Trace(np.tile([1., 0., -1., 0.], 4),
+                   header={'sampling_rate': 16.})
+        tr.resample(8.)
+        np.testing.assert_allclose(tr.data, np.tile([0.5, -0.5], 4))
+
+    @pytest.mark.parametrize('npts, num, window', [
+        (1000, 500, 'hann'), (1000, 500, None), (1000, 250, 'hann'),
+        (1000, 400, 'hann'), (1001, 500, None)])
+    def test_resample_against_scipy(self, npts, num, window):
+        """
+        Downsampling random data gives the same result as scipy.
+        """
+        data = np.random.default_rng(815).standard_normal(npts)
+        expected = resample(data, num, window=window)
+        tr = Trace(data, header={'sampling_rate': npts})
+        tr.resample(num, window=window, no_filter=True)
+        np.testing.assert_allclose(tr.data, expected, atol=1e-12)
 
     def test_method_chaining(self):
         """
