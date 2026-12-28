@@ -457,10 +457,12 @@ def _get_s_point(stream, stime, etime):
         raise ValueError(msg)
     for i, tr in enumerate(stream):
         df = tr.stats.sampling_rate
-        # offsets are in samples, see get_spoint() in array_analysis
-        spoint[i] = int((stime - tr.stats.starttime) * df + .5)
-        epoint[i] = int((tr.stats.endtime - etime) * df + .5)
+        # offsets are in samples, the common part is rounded only once, so that
+        # a difference of less than half a sample does not shift the traces
         diffstart = (slatest - tr.stats.starttime) * df
+        diffend = (tr.stats.endtime - eearliest) * df
+        spoint[i] = int((stime - slatest) * df + .5) + round(diffstart)
+        epoint[i] = int((eearliest - etime) * df + .5) + round(diffend)
         if abs(diffstart - round(diffstart)) > 0.25:
             msg = "Difference in start times exceeds 25% of sampling rate"
             warnings.warn(msg)
