@@ -162,7 +162,7 @@ def _read_slist(filename, headonly=False, **kwargs):  # @UnusedVariable
         # quality only used in MSEED
         # don't put blank quality code into 'mseed' dictionary
         # (quality code is mentioned as optional by format specs anyway)
-        if temp[4]:
+        if len(temp) > 4 and temp[4]:
             stats.mseed = AttribDict({'dataquality': temp[4]})
         stats.ascii = AttribDict({'unit': parts[-1]})
         stats.starttime = UTCDateTime(parts[6])
@@ -231,7 +231,7 @@ def _read_tspair(filename, headonly=False, **kwargs):  # @UnusedVariable
         # quality only used in MSEED
         # don't put blank quality code into 'mseed' dictionary
         # (quality code is mentioned as optional by format specs anyway)
-        if temp[4]:
+        if len(temp) > 4 and temp[4]:
             stats.mseed = AttribDict({'dataquality': temp[4]})
         stats.ascii = AttribDict({'unit': parts[-1]})
         stats.starttime = UTCDateTime(parts[6])
