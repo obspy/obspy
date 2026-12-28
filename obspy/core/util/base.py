@@ -58,6 +58,15 @@ WAVEFORM_PREFERRED_ORDER = ['MSEED', 'SAC', 'GSE2', 'SEISAN', 'SACXY', 'GSE1',
                             'NNSA_KB_CORE', 'AH', 'PDAS', 'KINEMETRICS_EVT',
                             'GCF', 'DMX', 'ALSEP_PSE', 'ALSEP_WTN',
                             'ALSEP_WTH', 'CYBERSHAKE']
+TRACE_ID_FIELD_MAX_LENGTH = {
+    'MSEED': {
+        'network': 2,
+        'station': 5,
+        'location': 2,
+        'channel': 3,
+    },
+}
+
 # plugins that get skipped during file format autodetection
 WAVEFORM_NO_AUTODETECTION = ['PICKLE']
 EVENT_PREFERRED_ORDER = ['QUAKEML', 'SCML', 'NLLOC_HYP']

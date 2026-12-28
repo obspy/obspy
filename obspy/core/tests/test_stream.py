@@ -14,7 +14,8 @@ from obspy import Stream, Trace, UTCDateTime, read, read_inventory
 from obspy.core.inventory import Channel, Inventory, Network, Station
 from obspy.core.stream import _is_pickle, _read_pickle, _write_pickle
 from obspy.core.util.attribdict import AttribDict
-from obspy.core.util.base import NamedTemporaryFile, _get_entry_points
+from obspy.core.util.base import (CatchAndAssertWarnings,
+                                  NamedTemporaryFile, _get_entry_points)
 from obspy.core.util.deprecation_helpers import ObsPyDeprecationWarning
 from obspy.core.util.obspy_types import ObsPyException
 from obspy.core.util.testing import streams_almost_equal
@@ -78,6 +79,18 @@ class TestStream:
             if "processing" not in tr.stats:
                 continue
             del tr.stats.processing
+
+    def _stream_with_too_long_trace_id(self):
+        """
+        Return a stream whose trace ID fields are each one character
+        longer than the MSEED limit.
+        """
+        trace = Trace(data=np.ones(10))
+        trace.stats.network = "ABC"
+        trace.stats.station = "ABCDEF"
+        trace.stats.location = "ABC"
+        trace.stats.channel = "ABCD"
+        return Stream(trace)
 
     def test_init(self):
         """
@@ -2263,6 +2276,50 @@ class TestStream:
         st = read()
         with pytest.raises(ValueError):
             st.write('file.ext', format="UNKNOWN")
+
+    @pytest.mark.parametrize("format_", ["MSEED", "mseed"])
+    def test_write_warns_on_trace_id_truncation(self, format_):
+        """
+        Writing trace ID fields longer than the format allows emits a warning.
+        """
+
+        bio = io.BytesIO()
+        st = self._stream_with_too_long_trace_id()
+
+        with CatchAndAssertWarnings(
+                expected=[(UserWarning, r"will be truncated")]):
+            st.write(bio, format_)
+
+    def test_write_warns_on_trace_id_truncation_format_from_extension(
+            self, tmp_path):
+        """
+        The warning is also emitted when the format is guessed from the
+        file extension.
+        """
+
+        path = tmp_path / "test.mseed"
+        st = self._stream_with_too_long_trace_id()
+
+        with CatchAndAssertWarnings(
+                expected=[(UserWarning, r"will be truncated")]):
+            st.write(path)
+
+    def test_write_no_warning_within_trace_id_limit(self):
+        """
+        Trace ID fields exactly at the format limit do not emit a warning.
+        """
+
+        bio = io.BytesIO()
+        trace = Trace(data=np.ones(10))
+        trace.stats.network = "AB"
+        trace.stats.station = "ABCDE"
+        trace.stats.location = "AB"
+        trace.stats.channel = "ABC"
+        st = Stream(trace)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            st.write(bio, format="MSEED")
 
     def test_detrend(self):
         """

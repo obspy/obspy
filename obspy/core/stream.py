@@ -24,7 +24,8 @@ from obspy.core import compatibility
 from obspy.core.trace import Trace
 from obspy.core.utcdatetime import UTCDateTime
 from obspy.core.util.attribdict import AttribDict
-from obspy.core.util.base import (ENTRY_POINTS, _get_function_from_entry_point,
+from obspy.core.util.base import (ENTRY_POINTS, TRACE_ID_FIELD_MAX_LENGTH,
+                                  _get_function_from_entry_point,
                                   _read_from_plugin, _generic_reader)
 from obspy.core.util.decorator import (map_example_filename,
                                        raise_if_masked, uncompress_file)
@@ -315,6 +316,31 @@ def _create_example_stream(headonly=False):
             else:
                 raise
     return st
+
+
+def _check_trace_id_lengths(stream, format):
+    """
+    Warn if any trace ID field is too long for the given file format.
+
+    Some file formats only support a limited number of characters for
+    network, station, location and channel codes, and longer codes are
+    silently truncated on writing. This emits a single warning listing
+    all affected trace IDs.
+    """
+    limits = TRACE_ID_FIELD_MAX_LENGTH.get(format)
+    if not limits:
+        return
+    exceeded_ids = []
+    for trace in stream:
+        for field, max_length in limits.items():
+            if len(trace.stats[field]) > max_length:
+                exceeded_ids.append(trace.get_id())
+                break
+    if exceeded_ids:
+        warnings.warn(
+            "Fields in the following trace IDs exceed the maximum "
+            "allowed length for format %s and will be truncated: %s" %
+            (format, ", ".join(exceeded_ids)))
 
 
 class Stream(object):
@@ -1462,6 +1488,7 @@ class Stream(object):
             format = Path(filename).suffix
             format = format[1:]
         format = format.upper()
+        _check_trace_id_lengths(self, format)
         try:
             # get format specific entry point
             format_ep = ENTRY_POINTS['waveform_write'][format]
