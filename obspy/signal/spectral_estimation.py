@@ -1613,7 +1613,8 @@ class PPSD(object):
     def _split_lists(self, times, psds):
         """
         """
-        t_diff_gapless = self.step * 1e9
+        # Match the integer nanoseconds used by UTCDateTime.
+        t_diff_gapless = round(self.step * 1e9)
         gap_indices = np.argwhere(np.diff(times) - t_diff_gapless)
         gap_indices = (gap_indices.flatten() + 1).tolist()
 
@@ -1631,11 +1632,15 @@ class PPSD(object):
         """
         Helper routine to get a list of 2-tuples with gapless portions of
         processed PPSD time ranges.
-        This means that PSD time history is split whenever to adjacent PSD
+        This means that PSD time history is split whenever two adjacent PSD
         timestamps are not separated by exactly
         ``self.ppsd_length * (1 - self.overlap)``.
         """
-        return self._split_lists(self.times_processed, self.psd_values)
+        # Split in nanoseconds before converting to UTCDateTime, whose
+        # differences are in seconds.
+        segments = self._split_lists(self._times_processed, self.psd_values)
+        return [([UTCDateTime(ns=t) for t in times], psds)
+                for times, psds in segments]
 
     def plot_spectrogram(self, cmap=obspy_sequential, clim=None, grid=True,
                          filename=None, show=True):
