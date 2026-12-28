@@ -376,6 +376,20 @@ class TestPolarization():
         expected = get_spoint(st, start + 4, end - 5)
         np.testing.assert_array_equal([spoint, epoint], expected)
 
+    def test_get_s_point_rounds_once(self):
+        """
+        Traces that start less than half a sample apart must stay aligned.
+        """
+        st = _create_test_data()
+        start, end = st[0].stats.starttime, st[0].stats.endtime
+        st[1].stats.starttime += 0.002
+        st[2].stats.starttime += 0.005
+        # rounding per trace would give [81, 80, 80] and [98, 99, 99]
+        spoint, epoint = polarization._get_s_point(
+            st, start + 4.026, end - 4.9245)
+        np.testing.assert_array_equal(spoint, [80, 80, 80])
+        np.testing.assert_array_equal(epoint, [98, 98, 98])
+
     def test_get_s_point_warns_about_subsample_shift(self):
         """
         Warn only if the samples of the traces are not aligned.
