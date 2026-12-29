@@ -187,6 +187,25 @@ class TestArray():
         np.testing.assert_allclose(out['sigmaw1'], out_high['sigmaw1'])
         np.testing.assert_allclose(out['sigmaw2'], out_high['sigmaw2'])
 
+    def test_array_rotation_strain_cgamma(self):
+        """
+        The covariance of the total shear strain must be consistent with the
+        covariance of the strain, as gamma = strain - tr(strain) / 3 * eye(3).
+        """
+        ts = np.zeros((1, 7))
+        # maps strain to shear strain, both in the order 11, 12, 22, 33
+        trace = np.array([1, 0, 1, 1])
+        strain_to_gamma = np.eye(4) - np.outer(trace, trace) / 3
+
+        for sigmau in (1e-6, np.arange(1, 8) * 1e-6,
+                       np.tile([1e-6, 1e-6, 1e-5], (7, 1))):
+            out = array_rotation_strain(
+                self.subarray, ts, ts, ts, self.Vp, self.Vs,
+                self.array_coords, sigmau)
+            expected = strain_to_gamma @ out['ce'] @ strain_to_gamma.T
+            np.testing.assert_allclose(out['cgamma'], expected,
+                                       atol=1e-10 * np.abs(expected).max())
+
     def test_get_geometry(self):
         """
         test get_geometry() in array_analysis.py
