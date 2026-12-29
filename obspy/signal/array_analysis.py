@@ -310,8 +310,7 @@ def array_rotation_strain(subarray, ts1, ts2, ts3, vp, vs, array_coords,
         junk = (np.c_[sigmau, sigmau, sigmau]) ** 2  # matrix of variances
         cu = np.diag(np.reshape(junk[subarray, :], (3 * n_plus_1)))
     elif sigmau.shape == (na, 3):
-        cu = np.diag(np.reshape(((sigmau[subarray, :]) ** 2).transpose(),
-                     (3 * n_plus_1)))
+        cu = np.diag(np.reshape(sigmau[subarray, :] ** 2, (3 * n_plus_1)))
     else:
         raise ValueError('sigmau has the wrong dimensions')
 
