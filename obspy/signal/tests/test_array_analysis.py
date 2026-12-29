@@ -160,6 +160,52 @@ class TestArray():
         np.testing.assert_array_almost_equal(np.zeros(1000), out['ts_m'],
                                              decimal=12)
 
+    def test_array_rotation_strain_sigmau(self):
+        """
+        A 2D sigmau contains the noise of station i, component j in
+        sigmau[i, j].
+        """
+        ts = np.zeros((1, 7))
+
+        def _run(sigmau):
+            return array_rotation_strain(self.subarray, ts, ts, ts, self.Vp,
+                                         self.Vs, self.array_coords, sigmau)
+
+        # same noise on all components of a station: must match the 1D input
+        sigmau = np.arange(1, 8) * 1e-6
+        out_1d = _run(sigmau)
+        out_2d = _run(np.column_stack([sigmau] * 3))
+        np.testing.assert_allclose(out_2d['g'], out_1d['g'], atol=1e-12)
+        np.testing.assert_allclose(out_2d['cp'], out_1d['cp'], atol=1e-20)
+
+        # noise only differs between components: rotation around the vertical
+        # axis only depends on the horizontal components
+        out_low = _run(1e-6)
+        out_high = _run(1e-5)
+        out = _run(np.tile([1e-6, 1e-6, 1e-5], (7, 1)))
+        np.testing.assert_allclose(out['sigmaw3'], out_low['sigmaw3'])
+        np.testing.assert_allclose(out['sigmaw1'], out_high['sigmaw1'])
+        np.testing.assert_allclose(out['sigmaw2'], out_high['sigmaw2'])
+
+    def test_array_rotation_strain_cgamma(self):
+        """
+        The covariance of the total shear strain must be consistent with the
+        covariance of the strain, as gamma = strain - tr(strain) / 3 * eye(3).
+        """
+        ts = np.zeros((1, 7))
+        # maps strain to shear strain, both in the order 11, 12, 22, 33
+        trace = np.array([1, 0, 1, 1])
+        strain_to_gamma = np.eye(4) - np.outer(trace, trace) / 3
+
+        for sigmau in (1e-6, np.arange(1, 8) * 1e-6,
+                       np.tile([1e-6, 1e-6, 1e-5], (7, 1))):
+            out = array_rotation_strain(
+                self.subarray, ts, ts, ts, self.Vp, self.Vs,
+                self.array_coords, sigmau)
+            expected = strain_to_gamma @ out['ce'] @ strain_to_gamma.T
+            np.testing.assert_allclose(out['cgamma'], expected,
+                                       atol=1e-10 * np.abs(expected).max())
+
     def test_get_geometry(self):
         """
         test get_geometry() in array_analysis.py
