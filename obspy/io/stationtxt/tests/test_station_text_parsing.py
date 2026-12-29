@@ -874,3 +874,30 @@ class TestStationText():
             written_content = b"".join(written_text_file.split(b" "))
             for line in written_content:
                 assert line in expected_content
+
+    @pytest.mark.parametrize("name", ["東京", "Orléans", "İzmir"])
+    def test_write_stationtxt_non_ascii(self, name, tmp_path):
+        """
+        Files are written as UTF-8 regardless of the locale's encoding, so
+        that non-ASCII text can be read back.
+        """
+        start = obspy.UTCDateTime(2020, 1, 1)
+        cha = Channel("BHZ", "00", latitude=1.0, longitude=2.0,
+                      elevation=3.0, depth=0.0, azimuth=0.0, dip=-90.0,
+                      sample_rate=20.0, start_date=start,
+                      sensor=Equipment(description=name))
+        sta = Station("AAA", 1.0, 2.0, 3.0, site=Site(name=name),
+                      start_date=start, channels=[cha])
+        inv = Inventory(networks=[Network(
+            "XX", stations=[sta], total_number_of_stations=1,
+            description=name, start_date=start)])
+
+        def _read_back(level):
+            path = tmp_path / f"{level}.txt"
+            inv.write(str(path), format="STATIONTXT", level=level)
+            assert name in path.read_bytes().decode("utf-8")
+            return obspy.read_inventory(str(path), format="STATIONTXT")[0]
+
+        assert _read_back("network").description == name
+        assert _read_back("station")[0].site.name == name
+        assert _read_back("channel")[0][0].sensor.type == name

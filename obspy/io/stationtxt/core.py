@@ -390,7 +390,7 @@ def _write_stationtxt(inventory, path_or_file_object, level='channel',
     """
     stationtxt = inventory_to_station_text(inventory, level)
     if not hasattr(path_or_file_object, 'write'):
-        f = open(path_or_file_object, 'w')
+        f = open(path_or_file_object, 'w', encoding='utf-8')
     else:
         f = path_or_file_object
     try:
