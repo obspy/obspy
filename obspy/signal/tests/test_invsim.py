@@ -89,6 +89,28 @@ class TestInvSim():
         h_expected = gain * s / ((s + a) ** 2 + b ** 2)
         np.testing.assert_allclose(h, h_expected)
 
+    @pytest.mark.parametrize("nfft", [127, 128])
+    def test_evalresp_nfft_frequency_grid(self, testdata, nfft):
+        """
+        Frequency grid must match DFT bins of a one-sided real FFT.
+
+        ``np.linspace(0, Nyquist, nfft // 2 + 1)`` is only correct for even
+        ``nfft``. For odd lengths the last bin is below Nyquist (see #3844).
+        """
+        t_samp = 0.01
+        date = UTCDateTime(2003, 11, 1)
+        respf = testdata['RESP.NZ.CRLZ.10.HHZ']
+        h, f = evalresp(
+            t_samp, nfft, respf, date, station='CRLZ', channel='HHZ',
+            network='NZ', locid='10', units='VEL', freq=True)
+        f_dft = np.arange(nfft // 2 + 1) / (nfft * t_samp)
+        np.testing.assert_allclose(f, f_dft)
+        assert f.dtype == np.float64
+        h_expected = evalresp_for_frequencies(
+            t_samp, f_dft, respf, date, station='CRLZ', channel='HHZ',
+            network='NZ', locid='10', units='VEL')
+        np.testing.assert_allclose(h, h_expected)
+
     def test_seis_sim_vs_pitsa1(self, testdata):
         """
         Test simulate_seismometer seismometer simulation against seismometer

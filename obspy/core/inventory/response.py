@@ -1863,14 +1863,10 @@ class Response(ComparingObject):
         :rtype: tuple(:class:`numpy.ndarray`, :class:`numpy.ndarray`)
         :returns: frequency response and corresponding frequencies
         """
-        # Calculate the output frequencies.
-        fy = 1 / (t_samp * 2.0)
-        # start at zero to get zero for offset/ DC of fft
-        # numpy 1.9 introduced a dtype kwarg
-        try:
-            freqs = np.linspace(0, fy, int(nfft // 2) + 1, dtype=np.float64)
-        except Exception:
-            freqs = np.linspace(0, fy, int(nfft // 2) + 1).astype(np.float64)
+        # DFT bin centers of a one-sided real FFT (np.fft.rfft), including DC.
+        # np.linspace(0, Nyquist, nfft//2+1) is only correct for even nfft; for
+        # odd nfft the last bin lies below Nyquist (see #3844).
+        freqs = np.fft.rfftfreq(nfft, d=t_samp).astype(np.float64)
 
         hsmw = hide_sensitivity_mismatch_warning  # PEP8
         response = self.get_evalresp_response_for_frequencies(

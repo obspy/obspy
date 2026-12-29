@@ -95,6 +95,26 @@ class TestResponse:
                 expected = [seed_response[i_] for i_ in indices]
                 np.testing.assert_allclose(got, expected, rtol=1E-5)
 
+    @pytest.mark.parametrize("nfft", [127, 128])
+    def test_get_evalresp_response_nfft_frequency_grid(self, datapath, nfft):
+        """
+        Frequency grid must match DFT bins of a one-sided real FFT.
+
+        ``np.linspace(0, Nyquist, nfft // 2 + 1)`` is only correct for even
+        ``nfft``. For odd lengths the last bin is below Nyquist (see #3844).
+        """
+        inv = read_inventory(
+            str(datapath / "IRIS_single_channel_with_response.xml"))
+        resp = inv[0][0][0].response
+        t_samp = 0.041
+        h, f = resp.get_evalresp_response(t_samp, nfft, output="VEL")
+        f_dft = np.arange(nfft // 2 + 1) / (nfft * t_samp)
+        np.testing.assert_allclose(f, f_dft)
+        assert f.dtype == np.float64
+        h_expected = resp.get_evalresp_response_for_frequencies(
+            f_dft, output="VEL")
+        np.testing.assert_allclose(h, h_expected)
+
     def test_calculate_normalization_factor(self):
         """
         Test calculation of the normalization factor for pole–zero stages given

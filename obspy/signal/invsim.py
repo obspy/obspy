@@ -328,9 +328,10 @@ def evalresp(t_samp, nfft, filename, date, station='*', channel='*',
     :rtype: :class:`numpy.ndarray` complex128
     :return: Frequency response from SEED RESP-file of length nfft
     """
-    fy = 1 / (t_samp * 2.0)
-    # start at zero to get zero for offset/ DC of fft
-    freqs = np.linspace(0, fy, nfft // 2 + 1)
+    # DFT bin centers of a one-sided real FFT (np.fft.rfft), including DC.
+    # np.linspace(0, Nyquist, nfft//2+1) is only correct for even nfft; for
+    # odd nfft the last bin lies below Nyquist (see #3844).
+    freqs = np.fft.rfftfreq(nfft, d=t_samp)
     h = evalresp_for_frequencies(t_samp, freqs, filename, date, station,
                                  channel, network, locid, units, debug=debug)
     if freq:
