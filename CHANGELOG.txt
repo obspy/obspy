@@ -7,7 +7,7 @@ Changes:
      scipy >=1.15 and matplotlib >=3.9 (see #3570)
  - obspy.io.stationtxt:
    * always write STATIONTXT files as UTF-8, which is what the reader expects,
-     instead of using the locale's encoding (see #XXXX)
+     instead of using the locale's encoding (see #3868)
  - obspy.signal:
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
