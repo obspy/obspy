@@ -17,8 +17,8 @@ from obspy.core.util.testing import traces_almost_equal
 from obspy.io.sac import attach_paz
 from obspy.signal.headers import clibevresp
 from obspy.signal.invsim import (
-    cosine_taper, estimate_magnitude, evalresp, simulate_seismometer,
-    evalresp_for_frequencies)
+    cosine_taper, estimate_magnitude, evalresp, paz_to_freq_resp,
+    simulate_seismometer, evalresp_for_frequencies)
 import pytest
 
 
@@ -66,6 +66,52 @@ class TestInvSim():
     """
     Test cases for InvSim.
     """
+    @pytest.mark.parametrize("nfft", [127, 128])
+    def test_paz_to_freq_resp_nfft_frequency_grid(self, nfft):
+        """
+        Frequency grid must match DFT bins of a one-sided real FFT.
+
+        ``np.linspace(0, Nyquist, nfft // 2 + 1)`` is only correct for even
+        ``nfft``. For odd lengths the last bin is below Nyquist (see #3844).
+        """
+        a, b, gain = 1.2, 9.25, 2.3
+        poles = [-a + 1j * b, -a - 1j * b]
+        zeros = [0.0]
+        t_samp = 0.041
+        h, f = paz_to_freq_resp(
+            poles, zeros, gain, t_samp, nfft, freq=True)
+        f_rfft = np.fft.rfftfreq(nfft, d=t_samp)
+        f_dft = np.arange(nfft // 2 + 1) / (nfft * t_samp)
+        np.testing.assert_allclose(f, f_rfft)
+        np.testing.assert_allclose(f, f_dft)
+        # Damped oscillator velocity transfer function:
+        # H(s) = Gs / [(s+a)^2 + b^2]
+        s = 2j * np.pi * f_dft
+        h_expected = gain * s / ((s + a) ** 2 + b ** 2)
+        np.testing.assert_allclose(h, h_expected)
+
+    @pytest.mark.parametrize("nfft", [127, 128])
+    def test_evalresp_nfft_frequency_grid(self, testdata, nfft):
+        """
+        Frequency grid must match DFT bins of a one-sided real FFT.
+
+        ``np.linspace(0, Nyquist, nfft // 2 + 1)`` is only correct for even
+        ``nfft``. For odd lengths the last bin is below Nyquist (see #3844).
+        """
+        t_samp = 0.01
+        date = UTCDateTime(2003, 11, 1)
+        respf = testdata['RESP.NZ.CRLZ.10.HHZ']
+        h, f = evalresp(
+            t_samp, nfft, respf, date, station='CRLZ', channel='HHZ',
+            network='NZ', locid='10', units='VEL', freq=True)
+        f_dft = np.arange(nfft // 2 + 1) / (nfft * t_samp)
+        np.testing.assert_allclose(f, f_dft)
+        assert f.dtype == np.float64
+        h_expected = evalresp_for_frequencies(
+            t_samp, f_dft, respf, date, station='CRLZ', channel='HHZ',
+            network='NZ', locid='10', units='VEL')
+        np.testing.assert_allclose(h, h_expected)
+
     def test_seis_sim_vs_pitsa1(self, testdata):
         """
         Test simulate_seismometer seismometer simulation against seismometer
