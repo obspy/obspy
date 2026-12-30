@@ -84,7 +84,8 @@ class TestInvSim():
         f_dft = np.arange(nfft // 2 + 1) / (nfft * t_samp)
         np.testing.assert_allclose(f, f_rfft)
         np.testing.assert_allclose(f, f_dft)
-        # Damped oscillator velocity transfer function H(s) = Gs / [(s+a)^2+b^2]
+        # Damped oscillator velocity transfer function:
+        # H(s) = Gs / [(s+a)^2 + b^2]
         s = 2j * np.pi * f_dft
         h_expected = gain * s / ((s + a) ** 2 + b ** 2)
         np.testing.assert_allclose(h, h_expected)
