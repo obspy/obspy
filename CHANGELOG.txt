@@ -1,3 +1,12 @@
+1.5.3
+=====
+
+Changes:
+ - obspy.io.segy:
+   * skip reading waveform samples for SEG-Y and SU when read() is called
+     with headonly=True on seekable inputs (see #3869)
+
+
 1.5.2 (doi: 10.5281/zenodo.24314001)
 ====================================
 

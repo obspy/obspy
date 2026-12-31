@@ -18,7 +18,7 @@ from obspy.io.segy.core import (SEGYCoreWritingError, SEGYSampleIntervalError,
                                 _write_segy, _write_su)
 from obspy.io.segy.segy import _read_segy as _read_segy_internal
 from obspy.io.segy.segy import SEGYError, SEGYFile, SEGYTrace, \
-    SEGYBinaryFileHeader
+    SEGYBinaryFileHeader, SEGYTraceReadingError
 from obspy.io.segy.tests import _patch_header
 from obspy.io.segy.tests.header import FILES
 
@@ -74,6 +74,58 @@ class TestSEGYCore():
         st = _read_su(file, headonly=True)
         assert st[0].stats.npts == 8000
         assert len(st[0].data) == 0
+
+    @pytest.mark.parametrize("fmt, name, endian, prefix", [
+        ("SEGY", "1.sgy_first_trace", ">", 3600),
+        ("SU", "1.su_first_trace", "<", 0)])
+    @pytest.mark.parametrize("unpack", [False, True])
+    def test_headonly_skips_samples(self, testdata, fmt, name, endian, prefix,
+                                    unpack):
+        """Read both trace headers without reading the samples."""
+        class CountingBuffer(io.BytesIO):
+            bytes_read = 0
+
+            def read(self, size=-1):
+                data = super().read(size)
+                self.bytes_read += len(data)
+                return data
+
+        data = testdata[name].read_bytes()
+        data += data[prefix:]
+        buf = CountingBuffer(data)
+        kwargs = dict(format=fmt, byteorder=endian,
+                      unpack_trace_headers=unpack)
+        st = read(buf, headonly=True, **kwargs)
+        assert buf.bytes_read == prefix + 2 * 240
+        assert buf.tell() == len(data)
+        full = read(io.BytesIO(data), **kwargs)
+        assert len(st) == len(full) == 2
+        for tr, ref in zip(st, full):
+            assert tr.stats == ref.stats
+            assert len(tr.data) == 0
+
+        # A short last trace must still be rejected.
+        with pytest.raises(SEGYTraceReadingError):
+            read(io.BytesIO(data[:-1]), headonly=True, **kwargs)
+
+    def test_headonly_sequential_read(self, testdata):
+        """Keep supporting sequential reads with an explicit byte order."""
+        class SequentialReader(io.FileIO):
+            def seek(self, offset, whence=0):
+                raise io.UnsupportedOperation("seek")
+
+        with SequentialReader(testdata["1.sgy_first_trace"]) as buf:
+            st = read(buf, format="SEGY", byteorder=">", headonly=True)
+            assert st[0].stats.npts == 8000
+            assert len(st[0].data) == 0
+
+    @pytest.mark.parametrize("encoding", [4, 8])
+    def test_headonly_unsupported_encoding(self, testdata, encoding):
+        """Skipping samples must not hide an unsupported data format."""
+        data = bytearray(testdata["1.sgy_first_trace"].read_bytes())
+        data[3224:3226] = encoding.to_bytes(2, "big")
+        with pytest.raises(NotImplementedError):
+            read(io.BytesIO(data), format="SEGY", headonly=True)
 
     def test_enforcing_textual_header_encoding_while_reading(self, testdata):
         """

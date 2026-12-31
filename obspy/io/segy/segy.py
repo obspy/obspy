@@ -21,12 +21,18 @@ from obspy import Trace, UTCDateTime
 from obspy.core import AttribDict
 
 from .header import (BINARY_FILE_HEADER_FORMAT,
+                     DATA_SAMPLE_FORMAT_CODE_DTYPE,
                      DATA_SAMPLE_FORMAT_PACK_FUNCTIONS,
                      DATA_SAMPLE_FORMAT_SAMPLE_SIZE,
                      DATA_SAMPLE_FORMAT_UNPACK_FUNCTIONS, ENDIAN,
                      TRACE_HEADER_FORMAT, TRACE_HEADER_KEYS)
 from .unpack import OnTheFlyDataUnpacker
 from .util import unpack_header_value, _pack_attribute_nicer_exception
+
+
+# The Stream readers discard the internal traces. Unlike headonly=True
+# on SEGYFile/SUFile, they never need an on-demand data unpacker.
+_SKIP_DATA = object()
 
 
 class SEGYError(Exception):
@@ -630,16 +636,24 @@ class SEGYTrace(object):
                   """.strip()
             raise SEGYTraceReadingError(msg)
         if headonly:
-            # skip reading the data, but still advance the file
-            self.file.seek(data_needed, 1)
-            # build a function for reading data from the disk on the fly
-            self.unpack_data = OnTheFlyDataUnpacker(
-                DATA_SAMPLE_FORMAT_UNPACK_FUNCTIONS[self.data_encoding],
-                self.file.name, self.file.mode, pos, npts, endian=self.endian)
-        else:
-            # Unpack the data.
-            self.data = DATA_SAMPLE_FORMAT_UNPACK_FUNCTIONS[
-                self.data_encoding](self.file, npts, endian=self.endian)
+            if headonly is not _SKIP_DATA:
+                # Internal traces can read their samples on demand.
+                self.file.seek(data_needed, 1)
+                self.unpack_data = OnTheFlyDataUnpacker(
+                    DATA_SAMPLE_FORMAT_UNPACK_FUNCTIONS[self.data_encoding],
+                    self.file.name, self.file.mode, pos, npts,
+                    endian=self.endian)
+                return
+            # Preserve the decoder errors for unsupported encodings.
+            if self.data_encoding in DATA_SAMPLE_FORMAT_CODE_DTYPE:
+                try:
+                    self.file.seek(pos + data_needed)
+                    return
+                except io.UnsupportedOperation:
+                    # Fall back to reading sequentially.
+                    pass
+        self.data = DATA_SAMPLE_FORMAT_UNPACK_FUNCTIONS[
+            self.data_encoding](self.file, npts, endian=self.endian)
 
     def write(self, file, data_encoding=None, endian=None):
         """
@@ -941,7 +955,9 @@ def _read_segy(file, endian=None, textual_header_encoding=None,
     # Open the file if it is not a file like object.
     if not hasattr(file, 'read') or not hasattr(file, 'tell') or not \
             hasattr(file, 'seek'):
-        with open(file, 'rb') as open_file:
+        # Avoid prefetching samples along with each trace header.
+        buffering = 0 if headonly is _SKIP_DATA else -1
+        with open(file, 'rb', buffering=buffering) as open_file:
             return _internal_read_segy(
                 open_file, endian=endian,
                 textual_header_encoding=textual_header_encoding,
@@ -1307,7 +1323,9 @@ def _read_su(file, endian=None, unpack_headers=False, headonly=False):
     # Open the file if it is not a file like object.
     if not hasattr(file, 'read') or not hasattr(file, 'tell') or not \
             hasattr(file, 'seek'):
-        with open(file, 'rb') as open_file:
+        # Avoid prefetching samples along with each trace header.
+        buffering = 0 if headonly is _SKIP_DATA else -1
+        with open(file, 'rb', buffering=buffering) as open_file:
             return _internal_read_su(open_file, endian=endian,
                                      unpack_headers=unpack_headers,
                                      headonly=headonly)

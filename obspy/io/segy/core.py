@@ -23,7 +23,7 @@ from .segy import _read_segy as _read_segyrev1
 from .segy import _read_su as _read_su_file
 from .segy import (SEGYBinaryFileHeader, SEGYError, SEGYFile, SEGYTrace,
                    SEGYTraceHeader, SUFile,
-                   autodetect_endian_and_sanity_check_su)
+                   _SKIP_DATA, autodetect_endian_and_sanity_check_su)
 from .util import unpack_header_value
 
 
@@ -173,7 +173,8 @@ def _read_segy(filename, headonly=False, byteorder=None,
     segy_object = _read_segyrev1(
         filename, endian=byteorder,
         textual_header_encoding=textual_header_encoding,
-        unpack_headers=unpack_trace_headers)
+        unpack_headers=unpack_trace_headers,
+        headonly=_SKIP_DATA if headonly else False)
     # Create the stream object.
     stream = Stream()
     # SEGY has several file headers that apply to all traces. They will be
@@ -460,8 +461,9 @@ def _read_su(filename, headonly=False, byteorder=None,
     ... | 2005-12-19T15:07:54.000000Z - ... | 4000.0 Hz, 8000 samples
     """
     # Read file to the internal segy representation.
-    su_object = _read_su_file(filename, endian=byteorder,
-                              unpack_headers=unpack_trace_headers)
+    su_object = _read_su_file(
+        filename, endian=byteorder, unpack_headers=unpack_trace_headers,
+        headonly=_SKIP_DATA if headonly else False)
 
     # Create the stream object.
     stream = Stream()
