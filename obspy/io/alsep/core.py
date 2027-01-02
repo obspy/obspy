@@ -150,7 +150,7 @@ def _read_pse(file, headonly=False, year=None, ignore_error=False,
             for frame in record:
                 if year is None:
                     year = record.year
-                start_time = get_utc(year, frame.msec_of_year)
+                start_time = get_utc(year, frame.msec_of_year, day_one=True)
 
                 if ignore_error is False:
                     if check_date(record.apollo_station, start_time) is False:
@@ -225,7 +225,8 @@ def _read_wtn(file, headonly=False, ignore_error=False, **kwargs):
                 if frame.is_valid() is False:
                     continue
 
-                start_time = get_utc(record.year, frame.msec_of_year)
+                start_time = get_utc(record.year, frame.msec_of_year,
+                                     day_one=True)
                 apollo_station = \
                     package_id_to_apollo_station[frame.alsep_package_id]
 

@@ -10,8 +10,12 @@ def interp(x1, x2, x3, x4):
     return int(((x2 + x3) * 4 - (x1 + x4) + 3) / 6)
 
 
-def get_utc(year, msec_of_year):
-    """Calculate date and time in UTC from year and millisecond of year"""
+def get_utc(year, msec_of_year, *, day_one=False):
+    """Convert the frame counter to UTC, with day one for PSE and WTN."""
+    if day_one:
+        # Apollo Scientific Experiments Data Handbook, p. 4-11:
+        # the counter at midnight on January 1 is 86,400,000 ms.
+        msec_of_year -= 86_400_000
     return UTCDateTime(year, month=1, day=1) + msec_of_year / 1000.0
 
 
