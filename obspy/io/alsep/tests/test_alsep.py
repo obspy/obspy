@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from io import BytesIO
 
+import pytest
+
+from obspy import UTCDateTime
 from obspy.io.alsep.core import (_is_pse, _is_wtn, _is_wth,
                                  _read_pse, _read_wtn, _read_wth)
 
@@ -85,6 +88,8 @@ class TestAlsep():
         testfile = testdata['wth.1.5.mini']
         stream = _read_wth(testfile)
         assert 12 == len(stream.traces)
+        assert stream[0].stats.starttime == UTCDateTime(
+            1976, 8, 19, 6, 21, 30, 60000)
         with open(testfile) as _:
             stream = _read_wth(_)
         assert 12 == len(stream.traces)
@@ -147,3 +152,38 @@ class TestAlsep():
         stream = _read_pse(testfile, year=1975)
         st_lpx = stream.select(id='XA.S12..LPX')
         assert 1975 == st_lpx[0].times("utcdatetime")[0].year
+
+    @pytest.mark.parametrize("year, counter, expected", [
+        (1971, 18_219_235_580, "1971-07-29T20:53:55.580"),
+        (1972, 86_400_000, "1972-01-01"),
+        (1972, 60 * 86_400_000, "1972-02-29"),
+        (1972, 367 * 86_400_000 - 1, "1972-12-31T23:59:59.999"),
+        (1973, 86_400_000, "1973-01-01"),
+        (1973, 366 * 86_400_000 - 1, "1973-12-31T23:59:59.999"),
+    ])
+    def test_pse_frame_date(self, testdata, year, counter, expected):
+        # Replace the timestamp of the first frame in a valid S14 record.
+        with open(testdata['pse.a14.4.171.mini'], 'rb') as fh:
+            record = bytearray(fh.read(19456))
+        record[8:10] = year.to_bytes(2, 'big')
+        word = (counter << 4) | (record[20] & 15)
+        record[16:21] = word.to_bytes(5, 'big')
+        stream = _read_pse(BytesIO(record), ignore_error=True)
+        assert stream[0].stats.starttime == UTCDateTime(expected)
+
+    def test_wtn_last_observation_day(self):
+        # A single S12 frame with valid sync at the last millisecond of day 273.
+        header = bytearray(16)
+        header[:2] = (3).to_bytes(2, 'big')
+        header[8:10] = (1977).to_bytes(2, 'big')
+        frame = bytearray(96)
+        frame[5] = 1 << 5
+        frame[8:10] = (0b11100010010 << 5).to_bytes(2, 'big')
+        midnight = 274 * 86_400_000
+        frame[:5] = ((midnight - 1) << 4).to_bytes(5, 'big')
+        stream = _read_wtn(BytesIO(header + frame))
+        assert stream
+        assert stream[0].stats.starttime == UTCDateTime(
+            1977, 9, 30, 23, 59, 59, 999000)
+        frame[:5] = (midnight << 4).to_bytes(5, 'big')
+        assert not _read_wtn(BytesIO(header + frame))
