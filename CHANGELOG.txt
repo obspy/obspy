@@ -6,6 +6,8 @@ Changes:
    * adjusted minimum dependency versions to Python >=3.12, numpy >=2.2,
      scipy >=1.15 and matplotlib >=3.9 (see #3570)
  - obspy.signal:
+   * preserve axis, rp and rs when bandpass falls back to highpass at or
+     above Nyquist (see #3870)
    * spectral estimation: add getter functions for rotational noise models
      (see #3732)
 
