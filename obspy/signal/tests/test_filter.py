@@ -7,6 +7,7 @@ import gzip
 import warnings
 
 import numpy as np
+import pytest
 import scipy.signal as sg
 
 from obspy import read
@@ -267,6 +268,18 @@ class TestFilter():
                 for got in (got1, got2, got3):
                     np.testing.assert_allclose(got, expected, rtol=1e-3,
                                                atol=0.9)
+
+    @pytest.mark.parametrize("options", [
+        {"axis": 0},
+        {"ftype": "ellip", "rp": 1, "rs": 40},
+    ])
+    def test_bandpass_highpass_fallback_options(self, options):
+        """Keep the filter axis and design parameters at Nyquist (#3870)."""
+        data = np.arange(64.0).reshape(16, 4)
+        with pytest.warns(UserWarning, match="Applying a high-pass instead"):
+            result = bandpass(data, 1, 50, df=100, **options)
+        expected = highpass(data, 1, df=100, **options)
+        np.testing.assert_allclose(result, expected)
 
     def test_filterarr2d_axis_and_zerophase(self):
         """
